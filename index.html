@@ -524,7 +524,7 @@ async function list(){
 /* ---------- Tap = draw live, hold 3 seconds = watch ---------- */
 let press,downAt=0,longPressed=false;
 const go=$('go'),cancel=()=>clearTimeout(press);
-go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('Keep holding to watch…');press=setTimeout(()=>{longPressed=true;watch()},3000)};
+go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('');press=setTimeout(()=>{longPressed=true;watch()},3000)};
 go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
 go.onclick=e=>{cancel();if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;if(!role)say('Tap to go live, or hold 3 seconds to watch.');return}start()};
 go.oncontextmenu=e=>e.preventDefault();
