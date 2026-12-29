@@ -6,153 +6,254 @@
 <title>Air Draw Studio</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #171033; color: #fff; font-family: "Trebuchet MS", system-ui, sans-serif; overflow: hidden; }
-  #stage { position: relative; width: min(100vw, 177.7vh); aspect-ratio: 16/9; }
-  video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  video { transform: scaleX(-1); }
-  video.dim { opacity: 0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #171033; color: #fff; font-family: system-ui, sans-serif; }
+  video, canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+  video { object-fit: cover; transform: scaleX(-1); }
   canvas { pointer-events: none; }
-  #bar { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-  button { min-width: 48px; height: 48px; padding: 0 14px; border: 2px solid #ffffff55; border-radius: 24px; background: #171033cc; color: #fff; font-family: inherit; font-size: 15px; font-weight: bold; cursor: pointer; }
+  #bar { position: fixed; z-index: 2; top: 6px; left: 4px; right: 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+  button { height: 40px; min-width: 40px; padding: 0 11px; border: 2px solid #fff8; border-radius: 20px; background: #171033bb; color: #fff; font-size: 13px; font-weight: bold; cursor: pointer; }
   button.on { background: #fff; color: #171033; }
-  button.hover { transform: scale(1.18); border-color: #ffd23f; }
-  .color { width: 48px; padding: 0; }
-  #status { position: absolute; z-index: 2; bottom: 8px; left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 20px; background: #171033dd; white-space: nowrap; font-size: 14px; }
-  #start { position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); height: 72px; padding: 0 36px; font-size: 22px; background: #ff3ea5; }
+  button.color.on { border: 5px solid #fff; }
+  button.hover { transform: scale(1.2); border-color: #ffd23f; }
+  #start { position: fixed; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); height: 72px; padding: 0 40px; font-size: 22px; background: #ff3ea5; }
+  #status { position: fixed; z-index: 2; bottom: 12px; left: 8px; right: 8px; margin: auto; width: fit-content; padding: 8px 16px; border-radius: 20px; background: #171033dd; font-size: 14px; text-align: center; }
 </style>
 </head>
 <body>
-<div id="stage">
-  <video id="video" playsinline muted></video>
-  <canvas id="art"></canvas>
-  <canvas id="fx"></canvas>
-  <div id="bar"></div>
-  <button id="start">Start camera</button>
-  <div id="status">☝️ Draw　✌️ Move pointer　🤏 Drag a line　🖐️ Erase　✊ Rest</div>
-</div>
+<video id="video" autoplay playsinline muted></video>
+<canvas id="art"></canvas>
+<canvas id="fx"></canvas>
+<div id="bar" hidden></div>
+<button id="start">Start</button>
+<div id="status">☝️ Draw ✌️ Move 🤏 Drag 🖐️ Erase ✊ Rest 👍 Fireworks</div>
+
 <script type="module">
 const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const W = 1280, H = 720;
 const $ = id => document.getElementById(id);
 const video = $("video"), art = $("art"), fx = $("fx"), bar = $("bar"), status = $("status");
-art.width = fx.width = W;
-art.height = fx.height = H;
 const a = art.getContext("2d"), f = fx.getContext("2d");
+const film = document.createElement("canvas"), m = film.getContext("2d");
+const brushes = ["Neon", "Electric", "Fire", "Stars"];
+let strokes = [], past = [], future = [], sparks = [];
+let color = "#00e5ff", size = 8, snap = false, facing = "user", brush = "Neon", sym = 1;
+let current = null, grabbed = null, grabAt = null, erasing = false, dirty = true, recorder = null;
+let point = null, hovered = null, since = 0, fired = false, lastTime = -1, lastBoom = 0;
+let mode = "rest", candidate = "rest", count = 0, misses = 0;
 
-let strokes = [], history = [], redoStack = [], sparks = [];
-let color = "#00e5ff", size = 8, snap = false, dirty = true, hue = 0;
-let current = null, grabbed = null, grabAt = null, erasing = false;
-let point = null, hovered = null, since = 0, fired = false;
-let gesture = "rest", candidate = "rest", count = 0, lastTime = -1;
-
+const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 const copy = () => JSON.stringify(strokes);
-const save = () => { history.push(copy()); if (history.length > 50) history.shift(); redoStack = []; };
+const remember = () => { past.push(copy()); if (past.length > 40) past.shift(); future = []; };
 const travel = (from, to) => {
   if (!from.length) return;
+  finish();
   to.push(copy());
   strokes = JSON.parse(from.pop());
   dirty = true;
 };
 
-function button(label, action, cls = "") {
+function button(label, action) {
   const b = document.createElement("button");
   b.textContent = label;
-  b.className = cls;
   b.onclick = () => action(b);
   bar.appendChild(b);
   return b;
 }
 
-const swatches = ["#00e5ff", "#ff3ea5", "#7cff4f", "#ffd23f", "#ffffff", "rainbow"].map(c => {
+const colors = ["#00e5ff", "#ff3ea5", "#7cff4f", "#ffd23f", "#ffffff", "rainbow"].map(c => {
   const b = button("", () => {
     color = c;
-    swatches.forEach(s => s.classList.remove("on"));
-    b.style.borderColor = "";
-    swatches.forEach(s => s.textContent = "");
-    b.textContent = "✓";
-  }, "color");
-  b.style.background = c === "rainbow" ? "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" : c;
-  b.style.color = "#000";
+    colors.forEach(x => x.classList.toggle("on", x === b));
+  });
+  b.className = "color";
   b.ariaLabel = c;
+  b.style.background = c === "rainbow" ? "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" : c;
   return b;
 });
-swatches[0].textContent = "✓";
+colors[0].classList.add("on");
 
+button("Neon", b => { brush = brushes[(brushes.indexOf(brush) + 1) % brushes.length]; b.textContent = brush; });
+button("Mirror 1", b => { sym = sym === 1 ? 2 : sym === 2 ? 6 : 1; b.textContent = "Mirror " + sym; });
 button("Size 8", b => { size = size >= 24 ? 4 : size + 4; b.textContent = "Size " + size; });
 button("Shapes", b => { snap = !snap; b.classList.toggle("on", snap); });
-button("Undo", () => travel(history, redoStack));
-button("Redo", () => travel(redoStack, history));
-button("Clear", () => { save(); strokes = []; dirty = true; });
-button("Camera", () => video.classList.toggle("dim"));
+button("Undo", () => travel(past, future));
+button("Redo", () => travel(future, past));
+button("Clear", () => { finish(); remember(); strokes = []; dirty = true; });
+button("Hide cam", b => {
+  const hidden = video.style.opacity !== "0";
+  video.style.opacity = hidden ? "0" : "1";
+  b.classList.toggle("on", hidden);
+});
+button("Flip cam", async () => {
+  facing = facing === "user" ? "environment" : "user";
+  try { await openCamera(); } catch (e) { status.textContent = "Camera error: " + e.message; }
+});
 button("Save", () => {
-  const out = document.createElement("canvas");
-  out.width = W;
-  out.height = H;
-  const o = out.getContext("2d");
-  o.fillStyle = "#171033";
-  o.fillRect(0, 0, W, H);
-  o.drawImage(art, 0, 0);
-  const link = document.createElement("a");
-  link.download = "air-drawing.png";
-  link.href = out.toDataURL();
-  link.click();
+  compose(false);
+  download(film.toDataURL(), "air-drawing.png");
+});
+button("Record", b => {
+  if (recorder) {
+    recorder.stop();
+    recorder = null;
+    b.textContent = "Record";
+    b.classList.remove("on");
+    return;
+  }
+  compose(true);
+  const chunks = [];
+  const rec = new MediaRecorder(film.captureStream(30));
+  rec.ondataavailable = e => chunks.push(e.data);
+  rec.onstop = () => {
+    const type = rec.mimeType || "video/webm";
+    download(URL.createObjectURL(new Blob(chunks, { type })), "air-draw." + (type.includes("mp4") ? "mp4" : "webm"));
+  };
+  rec.start();
+  recorder = rec;
+  b.textContent = "Stop";
+  b.classList.add("on");
 });
 
-const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+function download(href, name) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = name;
+  link.click();
+}
+
+function compose(withCamera) {
+  if (film.width !== art.width || film.height !== art.height) {
+    film.width = art.width;
+    film.height = art.height;
+  }
+  m.fillStyle = "#171033";
+  m.fillRect(0, 0, film.width, film.height);
+  if (withCamera && video.style.opacity !== "0") {
+    const s = Math.max(film.width / video.videoWidth, film.height / video.videoHeight);
+    const w = video.videoWidth * s, h = video.videoHeight * s;
+    m.save();
+    if (facing === "user") { m.translate(film.width, 0); m.scale(-1, 1); }
+    m.drawImage(video, (film.width - w) / 2, (film.height - h) / 2, w, h);
+    m.restore();
+  }
+  m.drawImage(art, 0, 0);
+  m.drawImage(fx, 0, 0);
+}
+
+function resize() {
+  art.width = fx.width = innerWidth;
+  art.height = fx.height = innerHeight;
+  dirty = true;
+}
+addEventListener("resize", resize);
+resize();
+
+async function openCamera() {
+  video.srcObject?.getTracks().forEach(t => t.stop());
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 } } });
+  video.style.transform = facing === "user" ? "scaleX(-1)" : "none";
+  await video.play();
+}
+
+function screen(l) {
+  const s = Math.max(innerWidth / video.videoWidth, innerHeight / video.videoHeight);
+  const w = video.videoWidth * s, h = video.videoHeight * s;
+  const x = facing === "user" ? 1 - l.x : l.x;
+  return { x: (innerWidth - w) / 2 + x * w, y: (innerHeight - h) / 2 + l.y * h };
+}
+
+function glow(ctx, s, tone, width) {
+  const p = s.points;
+  const step = tone === "rainbow" ? 4 : p.length;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.lineWidth = width;
+  ctx.shadowBlur = 16;
+  for (let i = 0; i < p.length - 1; i += step) {
+    ctx.strokeStyle = ctx.shadowColor = tone === "rainbow" ? `hsl(${(i * 3) % 360} 100% 60%)` : tone;
+    ctx.beginPath();
+    ctx.moveTo(p[i].x, p[i].y);
+    for (let k = i + 1; k <= Math.min(i + step, p.length - 1); k++) ctx.lineTo(p[k].x, p[k].y);
+    ctx.stroke();
+  }
+}
+
+function style(ctx, s) {
+  const p = s.points, t = performance.now();
+  const tint = i => s.color === "rainbow" ? `hsl(${(t / 10 + i * 3) % 360} 100% 60%)` : s.color;
+  if (s.brush === "Neon") {
+    glow(ctx, s, s.color, s.size);
+    glow(ctx, s, "#ffffff", s.size / 3);
+  } else if (s.brush === "Electric") {
+    glow(ctx, s, s.color, s.size / 3);
+    ctx.strokeStyle = "#fff";
+    ctx.shadowColor = tint(0);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < p.length; i += 3) ctx.lineTo(p[i].x + (Math.random() - 0.5) * s.size * 3, p[i].y + (Math.random() - 0.5) * s.size * 3);
+    ctx.stroke();
+  } else if (s.brush === "Fire") {
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < p.length; i += 2) {
+      const rise = (t / 25 + i * 7) % 30;
+      ctx.fillStyle = `hsla(${45 - rise * 1.5} 100% 55% / ${0.7 - rise / 45})`;
+      ctx.beginPath();
+      ctx.arc(p[i].x + Math.sin(t / 90 + i) * 3, p[i].y - rise, s.size * (1 - rise / 40), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowBlur = 14;
+    for (let i = 0; i < p.length; i += 5) {
+      ctx.fillStyle = ctx.shadowColor = tint(i);
+      ctx.font = `${s.size * 2 + Math.sin(t / 150 + i) * s.size}px sans-serif`;
+      ctx.fillText("✦", p[i].x, p[i].y);
+    }
+  }
+}
 
 function paint(ctx, s) {
-  const p = s.points;
-  ctx.lineCap = ctx.lineJoin = "round";
-  for (const [width, glow, white] of [[s.size, 22, false], [s.size / 3, 0, true]]) {
-    ctx.lineWidth = width;
-    ctx.shadowBlur = glow;
-    const trace = (i, j) => {
-      const c = s.color === "rainbow" ? `hsl(${(s.hue + i * 3) % 360} 100% 60%)` : s.color;
-      ctx.strokeStyle = white ? "#ffffffcc" : c;
-      ctx.shadowColor = c;
-      ctx.beginPath();
-      ctx.moveTo(p[i].x, p[i].y);
-      for (let k = i + 1; k <= j; k++) ctx.lineTo(p[k].x, p[k].y);
-      ctx.stroke();
-    };
-    if (s.color === "rainbow") for (let i = 0; i < p.length - 1; i += 4) trace(i, Math.min(i + 4, p.length - 1));
-    else trace(0, p.length - 1);
+  for (let i = 0; i < s.sym; i++) {
+    ctx.save();
+    ctx.translate(art.width / 2, art.height / 2);
+    if (s.sym === 2) ctx.scale(i ? -1 : 1, 1);
+    else ctx.rotate(i * Math.PI * 2 / s.sym);
+    ctx.translate(-art.width / 2, -art.height / 2);
+    style(ctx, s);
+    ctx.restore();
   }
-  ctx.shadowBlur = 0;
 }
 
 function extend(points, to) {
   const from = points[points.length - 1];
-  const n = Math.ceil(dist(from, to) / 6);
+  const n = Math.ceil(dist(from, to) / 5);
   for (let i = 1; i <= n; i++) points.push({ x: from.x + (to.x - from.x) * i / n, y: from.y + (to.y - from.y) * i / n });
 }
 
 function perfect(p) {
-  const first = p[0], last = p[p.length - 1];
+  const first = p[0], end = p[p.length - 1];
   const length = p.slice(1).reduce((t, q, i) => t + dist(p[i], q), 0);
-  if (dist(first, last) > length * 0.9) {
+  if (dist(first, end) > length * 0.9) {
     const line = [first];
-    extend(line, last);
+    extend(line, end);
     return line;
   }
-  if (dist(first, last) > length * 0.2) return p;
+  if (dist(first, end) > length * 0.2) return p;
   const xs = p.map(q => q.x), ys = p.map(q => q.y);
   const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
   const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = (x2 - x1) / 2, ry = (y2 - y1) / 2;
-  if (rx < 20 || ry < 20) return p;
+  if (rx < 15 || ry < 15) return p;
   const error = p.reduce((t, q) => t + Math.abs(Math.hypot((q.x - cx) / rx, (q.y - cy) / ry) - 1), 0) / p.length;
-  if (error < 0.12) return Array.from({ length: 121 }, (_, i) => ({ x: cx + rx * Math.cos(i / 120 * Math.PI * 2), y: cy + ry * Math.sin(i / 120 * Math.PI * 2) }));
+  if (error < 0.12) return Array.from({ length: 121 }, (_, i) => ({ x: cx + rx * Math.cos(i * Math.PI / 60), y: cy + ry * Math.sin(i * Math.PI / 60) }));
   const box = [{ x: x1, y: y1 }];
   [[x2, y1], [x2, y2], [x1, y2], [x1, y1]].forEach(([x, y]) => extend(box, { x, y }));
   return box;
 }
 
 function finish() {
-  if (current && snap && current.points.length > 5) {
-    current.points = perfect(current.points);
+  if (current) {
+    if (snap && current.points.length > 5) current.points = perfect(current.points);
     dirty = true;
   }
-  if (current) dirty = true;
   current = grabbed = null;
   erasing = false;
 }
@@ -164,31 +265,38 @@ function erase(at) {
     let part = [];
     const keep = () => { if (part.length > 1) next.push({ ...s, points: part }); part = []; };
     for (const q of s.points) {
-      if (dist(q, at) < 55) { hit = true; keep(); }
+      if (dist(q, at) < 40) { hit = true; keep(); }
       else part.push(q);
     }
     keep();
   }
   if (!hit) return;
-  if (!erasing) { save(); erasing = true; }
+  if (!erasing) { remember(); erasing = true; }
   strokes = next;
   dirty = true;
 }
 
+function fireworks() {
+  const x = Math.random() * fx.width, y = Math.random() * fx.height * 0.6;
+  for (let i = 0; i < 90; i++) {
+    const angle = Math.random() * Math.PI * 2, speed = Math.random() * 9 + 2;
+    sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color: `hsl(${Math.random() * 360} 100% 65%)` });
+  }
+}
+
 function read(h) {
-  const up = (tip, pip) => dist(h[tip], h[0]) > dist(h[pip], h[0]) * 1.15;
-  const i = up(8, 6), m = up(12, 10), r = up(16, 14), p = up(20, 18);
-  if (dist(h[4], h[8]) < dist(h[0], h[9]) * 0.3 && (i || m || r)) return "grab";
-  if (i && m && r && p) return "erase";
-  if (i && m && !r && !p) return "move";
-  if (i && !m && !r && !p) return "draw";
+  const up = (tip, pip) => dist(h[tip], h[0]) > dist(h[pip], h[0]) * 1.12;
+  const i = up(8, 6), mid = up(12, 10), r = up(16, 14), p = up(20, 18);
+  if (dist(h[4], h[8]) < dist(h[0], h[9]) * 0.3 && (mid || r || p)) return "grab";
+  if (i && mid && r && p) return "erase";
+  if (i && mid && !r && !p) return "move";
+  if (i && !mid && !r && !p) return "draw";
+  if (!i && !mid && !r && !p && h[4].y < h[5].y - dist(h[0], h[9]) * 0.5) return "party";
   return "rest";
 }
 
 function hover(at) {
-  const box = fx.getBoundingClientRect();
-  const el = at && document.elementFromPoint(box.left + at.x / W * box.width, box.top + at.y / H * box.height);
-  const target = el && el.closest("#bar button");
+  const target = at ? document.elementFromPoint(at.x, at.y)?.closest("#bar button") : null;
   if (target !== hovered) {
     hovered?.classList.remove("hover");
     target?.classList.add("hover");
@@ -196,107 +304,115 @@ function hover(at) {
     since = performance.now();
     fired = false;
   }
-  if (!target) return 0;
+  if (!target || fired) return 0;
   const progress = Math.min((performance.now() - since) / 800, 1);
-  if (progress === 1 && !fired) { target.click(); fired = true; }
-  return fired ? 0 : progress;
+  if (progress === 1) { fired = true; target.click(); }
+  return progress;
 }
 
 function update(hand) {
   if (!hand) {
-    finish();
-    hover(null);
-    point = null;
-    gesture = candidate = "rest";
+    if (++misses > 4) {
+      finish();
+      hover(null);
+      point = null;
+      mode = candidate = "rest";
+    }
     return 0;
   }
-  const lm = hand.map(l => ({ x: (1 - l.x) * W, y: l.y * H }));
-  const seen = read(lm);
+  misses = 0;
+  const h = hand.map(screen);
+  const seen = read(h);
   count = seen === candidate ? count + 1 : 1;
   candidate = seen;
-  if (count >= 3 && seen !== gesture) { finish(); gesture = seen; point = null; }
+  if (count >= 3 && seen !== mode) { finish(); mode = seen; point = null; }
 
-  const raw = gesture === "erase" ? lm[9] : lm[8];
-  const k = point ? Math.min(0.85, 0.25 + dist(point, raw) / 120) : 1;
+  const raw = mode === "erase" ? h[9] : h[8];
+  const k = point ? Math.min(0.9, 0.3 + dist(point, raw) / 80) : 1;
   point = point ? { x: point.x + (raw.x - point.x) * k, y: point.y + (raw.y - point.y) * k } : { ...raw };
 
-  const progress = hover(gesture === "draw" || gesture === "move" ? point : null);
+  const progress = hover(mode === "draw" || mode === "move" ? point : null);
   if (hovered) { finish(); return progress; }
+  if (seen !== mode) return 0;
 
-  if (gesture === "draw" && seen === "draw") {
+  if (mode === "draw") {
     if (!current) {
-      save();
-      current = { color, size, hue, points: [{ ...point }] };
+      remember();
+      current = { color, size, brush, sym, points: [{ ...point }] };
       strokes.push(current);
     }
     extend(current.points, point);
-    for (let i = 0; i < 2; i++) sparks.push({ x: point.x, y: point.y, vx: Math.random() * 6 - 3, vy: Math.random() * 6 - 3, life: 1, color: color === "rainbow" ? `hsl(${hue} 100% 65%)` : color });
-  } else if (gesture === "erase") {
+    sparks.push({ x: point.x, y: point.y, vx: Math.random() * 4 - 2, vy: Math.random() * 4 - 2, life: 1, color: color === "rainbow" ? `hsl(${Math.random() * 360} 100% 65%)` : color });
+  } else if (mode === "erase") {
     erase(point);
-  } else if (gesture === "grab") {
-    if (!grabAt || !grabbed) {
-      grabbed = strokes.find(s => s.points.some(q => dist(q, point) < 45));
-      if (grabbed) save();
+  } else if (mode === "grab") {
+    if (!grabbed) {
+      grabbed = strokes.find(s => s.points.some(q => dist(q, point) < 40));
+      if (grabbed) remember();
     } else {
       const dx = point.x - grabAt.x, dy = point.y - grabAt.y;
       grabbed.points = grabbed.points.map(q => ({ x: q.x + dx, y: q.y + dy }));
       dirty = true;
     }
     grabAt = { ...point };
+  } else if (mode === "party" && performance.now() - lastBoom > 500) {
+    lastBoom = performance.now();
+    fireworks();
   }
   return 0;
 }
 
 function render(progress) {
-  hue = (hue + 2) % 360;
-  if (dirty) {
-    a.clearRect(0, 0, W, H);
+  if (dirty || strokes.some(s => s.brush !== "Neon")) {
+    a.clearRect(0, 0, art.width, art.height);
     strokes.filter(s => s !== current).forEach(s => paint(a, s));
     dirty = false;
   }
-  f.clearRect(0, 0, W, H);
+  f.clearRect(0, 0, fx.width, fx.height);
   if (current) paint(f, current);
-  sparks = sparks.filter(s => (s.life -= 0.04) > 0);
+  sparks = sparks.filter(s => (s.life -= 0.03) > 0);
   for (const s of sparks) {
     f.globalAlpha = s.life;
     f.fillStyle = s.color;
-    f.fillRect(s.x += s.vx, s.y += s.vy, 5, 5);
+    f.fillRect(s.x += s.vx, s.y += s.vy, 4, 4);
   }
   f.globalAlpha = 1;
-  if (!point) return;
-  f.strokeStyle = gesture === "grab" ? "#ffd23f" : "#fff";
-  f.lineWidth = 3;
-  f.beginPath();
-  f.arc(point.x, point.y, gesture === "erase" ? 55 : 12, 0, Math.PI * 2);
-  f.stroke();
-  if (progress) {
-    f.strokeStyle = "#ffd23f";
-    f.lineWidth = 8;
+  if (point) {
+    f.lineWidth = 3;
+    f.strokeStyle = mode === "grab" ? "#ffd23f" : "#fff";
     f.beginPath();
-    f.arc(point.x, point.y, 34, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    f.arc(point.x, point.y, mode === "erase" ? 40 : 9, 0, Math.PI * 2);
     f.stroke();
+    if (progress) {
+      f.strokeStyle = "#ffd23f";
+      f.lineWidth = 6;
+      f.beginPath();
+      f.arc(point.x, point.y, 28, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+      f.stroke();
+    }
   }
+  if (recorder) compose(true);
 }
 
 $("start").onclick = async () => {
   $("start").hidden = true;
-  status.textContent = "Loading hand tracking...";
+  status.textContent = "Loading, please wait...";
   try {
+    await openCamera();
     const { HandLandmarker, FilesetResolver } = await import(CDN + "/vision_bundle.mjs");
     const files = await FilesetResolver.forVisionTasks(CDN + "/wasm");
     const tracker = await HandLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate: "GPU" },
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
       runningMode: "VIDEO",
       numHands: 1
     });
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: W, height: H } });
-    await video.play();
+    bar.hidden = false;
     let progress = 0;
     const loop = () => {
-      if (video.currentTime !== lastTime) {
+      if (video.readyState > 1 && video.currentTime !== lastTime) {
         lastTime = video.currentTime;
         progress = update(tracker.detectForVideo(video, performance.now()).landmarks[0]);
-        status.textContent = { draw: "☝️ Drawing", move: "✌️ Moving pointer", grab: "🤏 Dragging", erase: "🖐️ Erasing", rest: "✊ Resting" }[gesture];
+        status.textContent = { draw: "☝️ Drawing", move: "✌️ Moving", grab: "🤏 Dragging", erase: "🖐️ Erasing", rest: "✊ Resting", party: "👍 Fireworks" }[mode];
       }
       render(progress);
       requestAnimationFrame(loop);
