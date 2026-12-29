@@ -2,125 +2,125 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Air Draw Class Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Air Draw Live</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-:root{--bg:#060817;--panel:#10152bdd;--a:#4de8ff;--b:#a579ff;--c:#ff79c6;--t:#eef3ff;--line:#ffffff2c;--f:#151b36}
-body.light{--bg:#f2f5ff;--panel:#fff;--a:#08788a;--b:#6436c9;--c:#b31f6d;--t:#111827;--line:#0002;--f:#eef1fb}
+:root{--a:#4de8ff;--b:#a579ff;--c:#ff3ea5;--line:#ffffff24}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:radial-gradient(circle at top,#6436c933,transparent 60%),var(--bg);color:var(--t);font:14px system-ui,sans-serif;min-height:100vh}
-main{max-width:1100px;margin:auto;padding:12px}h1{margin:0;color:var(--a)}h2{font-size:13px;text-transform:uppercase;color:var(--b);margin:0 0 8px}
-.center{text-align:center}
-button,select,input{background:var(--f);color:var(--t);border:1px solid var(--line);border-radius:10px;padding:8px}button{cursor:pointer}button.on{border-color:var(--c);color:var(--c)}
-#go{display:block;margin:12px auto 4px;padding:16px 44px;font-weight:700;border-color:var(--c);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-body:not([data-role]) .in,body:not([data-role="p"]) .me,body[data-role] .out{display:none!important}
-#controls{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
-#room{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px;align-items:start}
-.tile{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
-.tile.big{grid-column:1/-1;order:-1}
+body{margin:0;min-height:100vh;color:#eef3ff;font:15px system-ui,sans-serif;background:radial-gradient(at 15% 10%,#6b2cff55,transparent 50%),radial-gradient(at 90% 80%,#ff3ea544,transparent 50%),#070818;background-attachment:fixed}
+main{max-width:900px;margin:auto;padding:14px;text-align:center}
+h1{margin:10px 0 0;font-size:clamp(30px,9vw,54px);background:linear-gradient(90deg,var(--a),var(--b),var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+button,select,input{font:inherit;color:#fff;background:#171a3acc;border:1px solid var(--line);border-radius:999px;padding:9px 15px}button{cursor:pointer}select option{background:#171a3a}
+#go{position:relative;display:block;width:230px;height:230px;margin:34px auto 22px;border:0;border-radius:50%;font-size:38px;font-weight:900;letter-spacing:3px;background:linear-gradient(135deg,var(--a),var(--b) 45%,var(--c));box-shadow:0 0 50px #a579ffaa,inset 0 0 30px #fff6;text-shadow:0 2px 12px #0008;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .2s}
+#go::after{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid var(--b);animation:pulse 1.8s infinite;pointer-events:none}
+@keyframes pulse{to{transform:scale(1.35);opacity:0}}
+#go.holding{transform:scale(.93)}
+#go svg{position:absolute;inset:-12px;width:254px;height:254px;transform:rotate(-90deg);pointer-events:none}
+#go circle{fill:none;stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-dasharray:754;stroke-dashoffset:754;opacity:0}
+#go.holding circle{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset 3s linear}
+details{margin:10px auto;max-width:460px;text-align:left;background:#11142dcc;border:1px solid var(--line);border-radius:18px;padding:12px}
+label{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
+body[data-view=home] #room,body:not([data-view=home]) #home,body:not([data-view=live]) .p,body:not([data-view=watch]) .w,body[data-view=lobby] .lv{display:none!important}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+body:not([data-view=lobby]) #tiles{display:block}
+.tile{--r:1.333;position:relative;aspect-ratio:var(--r);overflow:hidden;background:#000;border-radius:18px;border:2px solid var(--b);box-shadow:0 0 22px #a579ff66}
+body:not([data-view=lobby]) .tile{width:min(100%,calc(68vh * var(--r)));margin:auto}
+body[data-view=watch] .tile:not(.sel){display:none}
+body[data-view=lobby] .tile{cursor:pointer}
 .tile video,.tile canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.tile.mine canvas{touch-action:none}
-.tile.space{background:radial-gradient(#fff6 1px,transparent 1px) 0 0/34px 34px,radial-gradient(circle,#29145c,#03040c)}.tile.space video{opacity:0}
-.tile .name{position:absolute;left:6px;bottom:6px;z-index:2;padding:4px 10px;background:#000a;color:#fff}
-#bar{position:absolute;top:4px;left:4px;right:4px;z-index:2;display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
-#bar button{min-width:30px;height:30px;padding:0 8px;font-size:11px;background:#171033bb;color:#fff;border:2px solid #fff6;border-radius:15px}
-#bar button.on,#bar button.hover{border-color:#ffd23f;transform:scale(1.12)}
-section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
-label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:5px 0}
-#chat{max-height:160px;overflow:auto;overflow-wrap:anywhere}#form{display:flex;gap:6px;margin-top:6px}#form input{flex:1;min-width:0}
-#flags{position:fixed;top:8px;right:10px;z-index:9;font-weight:700;color:var(--c);text-align:right}
-.float{position:fixed;bottom:0;font-size:40px;pointer-events:none;z-index:9;animation:up 2.5s ease-out forwards}@keyframes up{to{transform:translateY(-70vh);opacity:0}}
+body[data-view=live] .tile canvas{touch-action:none}
+.tile.space{background:radial-gradient(#fff7 1px,transparent 1px) 0 0/32px 32px,radial-gradient(circle,#2b1566,#03040c)}.tile.space video{opacity:0}
+.name{position:absolute;left:8px;bottom:8px;z-index:2;background:#000b;border-radius:99px;padding:4px 12px;font-weight:700;pointer-events:none}
+.name::before{content:'● ';color:#ff3b5c}
+#bar{position:absolute;top:5px;left:5px;right:5px;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+#bar button{min-width:30px;height:30px;padding:0 9px;font-size:11px;background:#10122bbb;border:2px solid #fff6}
+#bar button.on,#bar button.hover{border-color:#ffd23f;transform:scale(1.15)}
+#controls{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0}
+#chat{max-height:110px;overflow:auto;overflow-wrap:anywhere;text-align:left}#form{display:flex;gap:6px;margin-top:6px}#form input{flex:1;min-width:0}
+.float{position:fixed;bottom:0;font-size:42px;pointer-events:none;z-index:9;animation:up 2.5s ease-out forwards}@keyframes up{to{transform:translateY(-70vh);opacity:0}}
 .card{border-top:1px solid var(--line);padding:8px 0}.card video{width:100%}.card button{margin:4px 4px 0 0}
 </style>
 </head>
-<body>
-<div id="flags"><div id="live" hidden></div><div id="rec" hidden></div></div>
+<body data-view="home">
 <main>
-<header class="center"><h1>Air Draw Class Studio</h1><div>Draw in space. Talk it out.</div></header>
-<button id="go" class="out">START</button>
-<div class="center out"></div>
-<p class="center out"><label style="justify-content:center">Your name <input id="nick" maxlength="20"></label></p>
-<p class="center" id="status" role="status">Use earphones to avoid echo.</p>
-
+<section id="home">
+<h1>Air Draw Live</h1>
+<p>Draw in space. Go live. Let them pick you.</p>
+<input id="nick" maxlength="20" placeholder="Your name">
+<button id="go">START<svg viewBox="0 0 254 254"><circle cx="127" cy="127" r="120"/></svg></button>
+<p><b>Tap</b> to go live. <b>Hold 3 seconds</b> to watch.</p>
+<details><summary>Gesture settings</summary><div id="gest"></div></details>
+<details><summary>My Recordings</summary><div id="list">No recordings yet.</div></details>
+</section>
+<p id="status" role="status">Use earphones to avoid echo.</p>
+<section id="room">
+<h2 id="title"></h2>
+<div id="tiles"></div>
 <div id="controls">
-<button id="mic" class="me">Mute mic</button>
-<button id="cam" class="me">Space mode</button>
-<button id="flip" class="me">Flip cam</button>
-<button class="in react">👏</button><button class="in react">❤️</button><button class="in react">😂</button><button class="in react">🔥</button>
-<button id="raise" class="in">✋ Raise hand</button>
-<button id="draws" class="in">Hide drawings</button>
-<button id="record" class="in">Record</button>
-<button id="shot" class="in">Screenshot</button>
-<button id="full" class="in">Fullscreen</button>
-<button id="hear" hidden>Tap to hear</button>
-<button id="end" class="in">Leave</button>
-<button id="theme">Theme</button>
+<button id="back" class="w">⬅ All lives</button>
+<button id="mic" class="p">🎙 Mute</button>
+<button id="cam" class="p">🌌 Space mode</button>
+<button id="flip" class="p">🔄 Flip</button>
+<button class="lv react">👏</button><button class="lv react">❤️</button><button class="lv react">🔥</button>
+<button id="raise" class="w">✋ Raise hand</button>
+<button id="draws" class="w">Hide drawing</button>
+<button id="record" class="lv">⏺ Record</button>
+<button id="shot" class="lv">📸 Screenshot</button>
+<button id="full">⛶ Fullscreen</button>
+<button id="hear" hidden>🔊 Tap to hear</button>
+<button id="end">✖ Leave</button>
 </div>
-
-<div id="room" class="in"></div>
-
-<section class="in"><h2></h2><div id="chat"></div><form id="form"><input id="text" maxlength="200" placeholder="Ask a question" autocomplete="off"><button>Send</button></form></section>
-<section class="me"><h2>Gesture configuration</h2><div id="gest"></div><p>You can also draw with your finger on your own video.</p></section>
-<section><h2></h2><p></p><p id="uid"></p><div id="list"></div></section>
+<div class="lv"><div id="chat"></div><form id="form"><input id="text" maxlength="200" placeholder="Say something" autocomplete="off"><button>Send</button></form></div>
+</section>
 </main>
 
 <script type="module">
 /* Host on any HTTPS site and share that one address. Change CHANNEL to your own unique text.
-ICE_SERVERS: optional TURN server for networks that block direct video.
-Supabase (optional): PUBLIC values only, enable Anonymous sign-ins, create private bucket "touchless-recordings" and table:
-create table recordings(id uuid primary key,user_id uuid not null default auth.uid() references auth.users,title text,storage_path text,duration int,file_size bigint,mime_type text,created_at timestamptz default now());
-alter table recordings enable row level security;
-create policy own_rows on recordings for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
-create policy own_files on storage.objects for all to authenticated using(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text); */
-const CONFIG={CHANNEL:'airclass-k7q2m9x4',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',ICE_SERVERS:[]};
-const MAX_ON_CAMERA=4, VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-
+ICE_SERVERS: optional TURN server for networks that block direct video. */
+const CONFIG={CHANNEL:'airlive-k7q2m9x4',ICE_SERVERS:[]};
+const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
 const opts=()=>CONFIG.ICE_SERVERS.length?{config:{iceServers:CONFIG.ICE_SERVERS}}:{};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-let role=null,starting=false,peer,dir,link,roster=[],mine=null,local=null,facing='user',showDraw=true,wake;
-const subs=new Map(),outs=new Map(),gone=new Set();
+const view=v=>document.body.dataset.view=v;
+
+let role=null,starting=false,peer,dir,link,roster=[],mine=null,local=null,facing='user',sel=null,showDraw=true,wake;
+const subs=new Map(); /* watcher: the people who are live */
+const outs=new Map(); /* performer: the people watching me */
+const gone=new Set();
 try{$('nick').value=localStorage.getItem('nick')||''}catch(e){}
-if(!$('nick').value)$('nick').value='Student '+Math.floor(Math.random()*900+100);
+const myName=()=>$('nick').value.trim()||'Friend';
 $('nick').onchange=()=>{try{localStorage.setItem('nick',$('nick').value)}catch(e){}};
 
-/* ---------- Tiles ---------- */
-function makeTile(name,isMine){
-  const el=document.createElement('div');el.className='tile'+(isMine?' mine':'');
-  const video=document.createElement('video');video.autoplay=video.playsInline=true;video.muted=!!isMine;
-  const canvas=document.createElement('canvas'),label=document.createElement('button');
-  label.className='name';label.textContent=name+' ⤢';label.onclick=()=>el.classList.toggle('big');
-  el.append(video,canvas,label);$('room').append(el);
+function makeTile(name){
+  const el=document.createElement('div');el.className='tile';
+  const video=document.createElement('video');video.autoplay=video.playsInline=video.muted=true;
+  const canvas=document.createElement('canvas'),label=document.createElement('span');
+  label.className='name';label.textContent=name;
+  el.append(video,canvas,label);$('tiles').append(el);
   return{el,video,canvas,name,strokes:[],map:new Map(),w:640,h:480,mirror:true,cam:true};
 }
-const tiles=()=>[...(mine?[mine]:[]),...[...subs.values()].map(s=>s.tile)];
+const tiles=()=>mine?[mine]:[...subs.values()].map(s=>s.tile);
+const active=()=>mine||subs.get(sel)?.tile;
 
-/* ---------- Room: a small directory plus direct video ---------- */
+/* ---------- Finding who is live ---------- */
 function join(as){
-  role=as;document.body.dataset.role=as;$('end').textContent=as==='p'?'End session':'Leave';
+  role=as;
   const p=peer=new Peer(opts());
   p.on('open',()=>{if(peer===p)as==='p'?claim():register()});
-  p.on('connection',c=>{
-    if(role!=='p')return c.close();
-    c.on('open',()=>{outs.get(c.peer)?.call.close();outs.set(c.peer,{conn:c,call:p.call(c.peer,local)});c.send(snapshot(mine.strokes))});
-    c.on('close',()=>{const o=outs.get(c.peer);if(o?.conn===c){o.call.close();outs.delete(c.peer)}});
-  });
+  p.on('connection',c=>{if(role==='p')accept(p,c);else c.close()});
   p.on('call',call=>{
-    const s=subs.get(call.peer);if(!s)return call.close();
+    const s=subs.get(call.peer);if(role!=='w'||!s)return call.close();
     s.call=call;call.answer();
-    call.on('stream',st=>{
-      if(s.tile.video.srcObject===st)return;
-      s.tile.video.srcObject=st;s.live=true;play(s.tile.video);mixIn(st);
-    });
+    call.on('stream',st=>{if(s.tile.video.srcObject===st)return;s.tile.video.srcObject=st;s.live=true;play(s.tile.video)});
     call.on('close',()=>unsub(call.peer,s));
-    call.peerConnection.addEventListener('connectionstatechange',()=>{if(call.peerConnection.connectionState==='failed')unsub(call.peer,s)});
+    call.peerConnection.addEventListener('connectionstatechange',()=>{if(['failed','closed'].includes(call.peerConnection.connectionState))unsub(call.peer,s)});
   });
   p.on('disconnected',()=>setTimeout(()=>{if(peer===p&&!p.destroyed&&p.disconnected)p.reconnect()},2000));
   p.on('error',e=>{if(peer===p&&e.type!=='peer-unavailable')say('Connection problem: '+e.type)});
 }
-function claim(){ /* first person on camera keeps the list of who is live */
+function claim(){ /* one performer's phone keeps the list of names */
   if(dir)return dir.open&&register();
   const d=dir=new Peer(CONFIG.CHANNEL,opts());
   d.on('open',()=>{if(dir===d){serve(d);register()}});
@@ -129,55 +129,99 @@ function claim(){ /* first person on camera keeps the list of who is live */
 }
 function serve(d){
   const members=new Map();
-  const list=()=>[...members.values()].filter(m=>m.role==='p').map(m=>({id:m.id,name:m.name}));
-  const all=msg=>members.forEach((m,c)=>c.open&&c.send(msg));
+  const update=()=>{
+    const list=[...members.values()].filter(m=>m.role==='p');
+    members.forEach((m,c)=>c.open&&c.send({list}));
+  };
   d.on('connection',c=>{
-    c.on('data',m=>{
-      if(m.t==='hi'){
-        if(m.role==='p'&&list().length>=MAX_ON_CAMERA)return c.send({t:'full'});
-        members.set(c,{role:m.role,id:m.id,name:String(m.name).slice(0,20)});all({t:'roster',list:list()});
-      }else if(m.t==='msg'&&members.has(c))all({t:'msg',from:members.get(c).name,text:String(m.text).slice(0,200)});
-    });
-    c.on('close',()=>{members.delete(c);all({t:'roster',list:list()})});
+    c.on('data',m=>{members.set(c,{role:m.role,id:m.id,name:String(m.name).slice(0,20)});update()});
+    c.on('close',()=>{members.delete(c);update()});
   });
 }
 function register(){
   if(link||!peer?.open)return;
   const c=link=peer.connect(CONFIG.CHANNEL,{reliable:true});
   c.on('open',()=>{
-    c.send({t:'hi',role,id:peer.id,name:$('nick').value});
-    $('live').hidden=role!=='p';
-    say(role==='w'?'Watching the class.':local.getAudioTracks().length?'':'');
+    c.send({role,id:peer.id,name:myName()});
+    if(role==='p')say(local.getAudioTracks().length?'You are LIVE. Mic is on.':'You are LIVE, but your MIC IS OFF.');
   });
-  c.on('data',m=>{
-    if(m.t==='roster'){roster=m.list;sync()}
-    else if(m.t==='msg')show(m.from,m.text);
-    else if(m.t==='full'){leave();say('All camera spots are taken. Hold 3 seconds to watch.')}
-  });
+  c.on('data',m=>{roster=m.list;sync()});
   c.on('close',()=>{if(link===c)link=null});
-  setTimeout(()=>{if(link===c&&!c.open){link=null;if(role==='w')say('Waiting for someone to go live…')}},6000);
+  setTimeout(()=>{if(link===c&&!c.open){link=null;if(role==='w')say('No one is live yet. Waiting…')}},6000);
 }
+
+/* ---------- Watcher ---------- */
 function sync(){
+  if(role!=='w')return;
   roster.forEach(({id,name})=>{
-    if(id===peer.id||subs.has(id)||gone.has(id))return;
+    if(subs.has(id)||gone.has(id))return;
     const s={tile:makeTile(name),born:Date.now()};subs.set(id,s);
+    s.tile.el.onclick=()=>pick(id);
     const c=s.conn=peer.connect(id,{reliable:true});
-    c.on('data',m=>{if(m==='bye'){gone.add(id);unsub(id,s)}else apply(s.tile,m)});
+    c.on('open',()=>c.send({t:'mode',full:sel===id}));
+    c.on('data',m=>{
+      if(m.t==='d')apply(s.tile,m);
+      else if(m.t==='msg'){if(sel===id)show(m.from,m.text)}
+      else if(m.t==='bye'){gone.add(id);unsub(id,s)}
+    });
     c.on('close',()=>unsub(id,s));
   });
+  if(!sel)say(subs.size?'Tap a preview to watch and listen.':'No one is live yet. Waiting…');
+}
+function pick(id){
+  const s=subs.get(id);if(!s||sel===id)return;
+  sel=id;s.tile.el.classList.add('sel');view('watch');
+  $('title').textContent=s.tile.name+' is live';$('chat').textContent='';say('');
+  s.tile.video.muted=false;play(s.tile.video);
+  if(s.conn.open)s.conn.send({t:'mode',full:true});
+}
+function back(){
+  stopRecording();
+  const s=subs.get(sel);
+  if(s){s.tile.video.muted=true;s.tile.el.classList.remove('sel');if(s.conn.open)s.conn.send({t:'mode',full:false})}
+  sel=null;view('lobby');$('title').textContent='Who is live';$('hear').hidden=true;
+  say(subs.size?'Tap a preview to watch and listen.':'No one is live yet. Waiting…');
 }
 function unsub(id,s){
   if(subs.get(id)!==s)return;
+  if(sel===id)back();
   subs.delete(id);s.call?.close();s.conn?.close();s.tile.el.remove();
 }
+function play(v){v.play().catch(()=>{if(!v.muted){v.muted=true;v.play().catch(()=>{});$('hear').hidden=false}})}
+$('hear').onclick=()=>{const t=active();if(t){t.video.muted=false;t.video.play().catch(()=>{});$('hear').hidden=true}};
+$('back').onclick=back;
 setInterval(()=>{
   if(!role||!peer?.open)return;
   if(!link)role==='p'?claim():register();
   subs.forEach((s,id)=>{if(!s.live&&Date.now()-s.born>12000)unsub(id,s)});
   sync();
 },3000);
-function play(v){v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});$('hear').hidden=false})}
-$('hear').onclick=()=>{subs.forEach(s=>{s.tile.video.muted=false;s.tile.video.play().catch(()=>{})});$('hear').hidden=true};
+
+/* ---------- Performer: send to whoever watches ---------- */
+function setMode(o,full){ /* preview = small video and no sound */
+  o.full=full;
+  o.audio?.replaceTrack(full?local.getAudioTracks()[0]:null).catch(()=>{});
+  const prm=o.video?.getParameters();
+  if(prm?.encodings?.[0]){prm.encodings[0].scaleResolutionDownBy=full?1:4;o.video.setParameters(prm).catch(()=>{})}
+}
+function accept(p,c){
+  c.on('open',()=>{
+    if(peer!==p)return c.close();
+    const call=p.call(c.peer,local),senders=call.peerConnection.getSenders();
+    const o={conn:c,call,audio:senders.find(s=>s.track?.kind==='audio'),video:senders.find(s=>s.track?.kind==='video'),full:false};
+    outs.get(c.peer)?.call.close();outs.set(c.peer,o);setMode(o,false);
+    call.peerConnection.addEventListener('connectionstatechange',()=>{if(call.peerConnection.connectionState==='connected')setMode(o,o.full)});
+    c.send(snapshot(mine.strokes));
+  });
+  c.on('data',m=>{
+    const o=outs.get(c.peer);if(!o)return;
+    if(m.t==='mode')setMode(o,!!m.full);
+    else if(m.t==='msg')relay(String(m.from).slice(0,20),String(m.text).slice(0,200));
+  });
+  c.on('close',()=>{const o=outs.get(c.peer);if(o?.conn===c){o.call.close();outs.delete(c.peer)}});
+}
+const broadcast=msg=>outs.forEach(o=>o.conn.open&&o.conn.send(msg));
+function relay(from,text){show(from,text);broadcast({t:'msg',from,text})}
 
 /* ---------- Drawing sync ---------- */
 let version=0,sent=new Map(),lastSig='';
@@ -189,12 +233,11 @@ function apply(t,m){
   t.map=new Map(t.strokes.map(s=>[s.id,s]));
 }
 setInterval(()=>{
-  if(role!=='p'||!mine)return;
+  if(!mine)return;
   const sig=[mine.w,mine.h,mine.mirror,mine.cam,...mine.strokes.map(s=>s.id+':'+s.v)].join();
   if(sig===lastSig)return;lastSig=sig;
   const msg=snapshot(mine.strokes.filter(s=>sent.get(s.id)!==s.v));
-  sent=new Map(mine.strokes.map(s=>[s.id,s.v]));
-  outs.forEach(o=>o.conn.open&&o.conn.send(msg));
+  sent=new Map(mine.strokes.map(s=>[s.id,s.v]));broadcast(msg);
 },150);
 
 /* ---------- Brushes and editing ---------- */
@@ -263,7 +306,7 @@ function paint(ctx,s,w,h){
   }
 }
 
-/* ---------- Toolbar on your own video ---------- */
+/* ---------- Toolbar and finger drawing ---------- */
 const bar=document.createElement('div');bar.id='bar';
 function tool(label,action){const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b);bar.append(b);return b}
 const colors=['#00e5ff','#ff3ea5','#7cff4f','#ffd23f','#ffffff','rainbow'].map(c=>{
@@ -278,8 +321,6 @@ tool('Shapes',b=>{snap=!snap;b.classList.toggle('on',snap)});
 tool('Undo',()=>travel(past,future));
 tool('Redo',()=>travel(future,past));
 tool('Clear',()=>{finish();remember();mine.strokes=[]});
-
-/* ---------- Finger drawing ---------- */
 function touchDraw(c){
   const at=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*c.width,y:(e.clientY-r.top)/r.height*c.height}};
   c.onpointerdown=e=>{finish();finger=true;c.setPointerCapture(e.pointerId);begin(at(e))};
@@ -296,10 +337,10 @@ for(const k in SHAPES){
 }
 let tracker,loading,point=null,mode='rest',candidate='rest',count=0,misses=0,hovered=null,since=0,fired=false,lastTime=-1,lastBoom=0;
 function loadTracker(){
-  return loading||=(async()=>{
+  loading||=(async()=>{
     const {HandLandmarker,FilesetResolver}=await import(VISION+'/vision_bundle.mjs');
     tracker=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(VISION+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:1});
-  })().catch(e=>{loading=null;say('Hand tracking failed. Draw with your finger.')});
+  })().catch(()=>{loading=null;say('Hand tracking failed. Draw with your finger.')});
 }
 function read(h){
   const up=(tip,pip)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.12;
@@ -336,12 +377,12 @@ function track(hand){
     if(!grabbed){grabbed=mine.strokes.find(s=>s.points.some(q=>dist(q,point)<40*unit()));if(grabbed)remember()}
     else{const dx=point.x-grabAt.x,dy=point.y-grabAt.y;grabbed.points=grabbed.points.map(q=>({x:Math.round(q.x+dx),y:Math.round(q.y+dy)}));grabbed.v=++version}
     grabAt={...point};
-  }else if(mode==='party'&&Date.now()-lastBoom>2000){lastBoom=Date.now();send('🎆')}
+  }else if(mode==='party'&&Date.now()-lastBoom>2000){lastBoom=Date.now();relay(myName(),'🎆')}
 }
 
 /* ---------- Screen loop ---------- */
 function render(){
-  if(mine&&mine.video.videoWidth){
+  if(mine?.video.videoWidth){
     mine.w=mine.video.videoWidth;mine.h=mine.video.videoHeight;
     if(tracker&&!finger&&mine.cam&&mine.video.currentTime!==lastTime){
       lastTime=mine.video.currentTime;
@@ -350,27 +391,28 @@ function render(){
   }
   tiles().forEach(t=>{
     const c=t.canvas,x=c.getContext('2d');
-    if(c.width!==t.w||c.height!==t.h){c.width=t.w;c.height=t.h;t.el.style.aspectRatio=t.w+'/'+t.h}
+    if(c.width!==t.w||c.height!==t.h){c.width=t.w;c.height=t.h;t.el.style.setProperty('--r',t.w/t.h)}
     t.video.style.transform=t.mirror?'scaleX(-1)':'none';
     t.el.classList.toggle('space',!t.cam);
     x.clearRect(0,0,t.w,t.h);
-    if(showDraw)t.strokes.forEach(s=>paint(x,s,t.w,t.h));
+    if(mine||showDraw)t.strokes.forEach(s=>paint(x,s,t.w,t.h));
     if(t===mine&&point){x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(point.x,point.y,mode==='erase'?40*unit():10,0,7);x.stroke()}
   });
-  if(recorder)compose();
+  if(recorder)compose(recorded);
   requestAnimationFrame(render);
 }
 
 /* ---------- Chat and reactions ---------- */
-const EMOJIS=['👏','❤️','😂','🔥','🎆'];
-function send(text){if(link?.open)link.send({t:'msg',text})}
+function send(text){
+  if(role==='p')return relay(myName(),text);
+  const c=subs.get(sel)?.conn;if(c?.open)c.send({t:'msg',from:myName(),text});
+}
 function show(from,text){
-  if(EMOJIS.includes(text)){
+  if(['👏','❤️','🔥','🎆'].includes(text)){
     const f=document.createElement('div');f.className='float';f.textContent=text;f.style.left=Math.random()*80+'%';
     document.body.append(f);setTimeout(()=>f.remove(),2500);return;
   }
   const d=document.createElement('div');d.textContent=from+': '+text;$('chat').append(d);$('chat').scrollTop=1e9;
-  if(text.startsWith('✋'))say(from+' raised a hand.');
 }
 document.querySelectorAll('.react').forEach(b=>b.onclick=()=>send(b.textContent));
 $('raise').onclick=()=>send('✋ I have a question');
@@ -380,12 +422,13 @@ $('form').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){s
 const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(role&&document.visibilityState==='visible')keepAwake()});
 async function start(){
-  if(role||starting)return;starting=true;
+  if(role||starting)return;starting=true;say('Starting…');
   try{
     const want={video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}};
     try{local=await navigator.mediaDevices.getUserMedia(want)}
     catch(e){local=await navigator.mediaDevices.getUserMedia({video:want.video})}
-    mine=makeTile($('nick').value,true);mine.mirror=facing==='user';
+    view('live');$('title').textContent='You are live';
+    mine=makeTile(myName());mine.mirror=facing==='user';
     mine.el.append(bar);touchDraw(mine.canvas);
     mine.video.srcObject=local;await mine.video.play();
     join('p');keepAwake();loadTracker();
@@ -394,26 +437,24 @@ async function start(){
 }
 function watch(){
   if(role||starting)return;
-  join('w');keepAwake();say('Looking for the class…');
+  view('lobby');$('title').textContent='Who is live';say('Looking for live friends…');
+  join('w');keepAwake();
 }
 function leave(){
-  if(recorder)stopRecording();
+  stopRecording();broadcast({t:'bye'});
   const p=peer,d=dir;
-  outs.forEach(o=>{if(o.conn.open)o.conn.send('bye')});
-  role=peer=dir=link=null;delete document.body.dataset.role;
+  role=peer=dir=link=null;
   setTimeout(()=>{p?.destroy();d?.destroy()},300);
-  [...subs].forEach(([id,s])=>unsub(id,s));outs.clear();gone.clear();roster=[];
+  [...subs].forEach(([id,s])=>unsub(id,s));outs.clear();gone.clear();roster=[];sel=null;
   local?.getTracks().forEach(t=>t.stop());local=null;mine?.el.remove();mine=null;
   past=[];future=[];current=grabbed=point=null;finger=false;sent=new Map();lastSig='';
-  wake?.release().catch(()=>{});$('live').hidden=$('hear').hidden=true;$('chat').textContent='';
-  $('mic').textContent='Mute mic';$('cam').textContent='Space mode';
+  wake?.release().catch(()=>{});$('hear').hidden=true;$('chat').textContent='';
+  $('mic').textContent='🎙 Mute';$('cam').textContent='🌌 Space mode';view('home');
 }
 $('end').onclick=()=>{leave();say('You left.')};
 addEventListener('pagehide',leave);
-
-/* ---------- Buttons ---------- */
-$('mic').onclick=()=>{const t=local?.getAudioTracks()[0];if(!t)return say('No microphone. Allow it in site settings.');t.enabled=!t.enabled;$('mic').textContent=t.enabled?'Mute mic':'Unmute mic'};
-$('cam').onclick=()=>{if(!mine)return;mine.cam=!mine.cam;local.getVideoTracks()[0].enabled=mine.cam;point=null;finish();$('cam').textContent=mine.cam?'Space mode':'Show camera'};
+$('mic').onclick=()=>{const t=local?.getAudioTracks()[0];if(!t)return say('No microphone. Allow it in site settings.');t.enabled=!t.enabled;$('mic').textContent=t.enabled?'🎙 Mute':'🔇 Unmute'};
+$('cam').onclick=()=>{if(!mine)return;mine.cam=!mine.cam;local.getVideoTracks()[0].enabled=mine.cam;point=null;finish();$('cam').textContent=mine.cam?'🌌 Space mode':'📷 Show camera'};
 $('flip').onclick=async()=>{
   if(!local)return;
   const old=local.getVideoTracks()[0],next=facing==='user'?'environment':'user';
@@ -422,111 +463,76 @@ $('flip').onclick=async()=>{
     const fresh=(await navigator.mediaDevices.getUserMedia({video:{facingMode:next}})).getVideoTracks()[0];
     fresh.enabled=mine.cam;local.removeTrack(old);local.addTrack(fresh);
     facing=next;mine.mirror=next==='user';mine.video.srcObject=local;await mine.video.play();
-    outs.forEach(o=>o.call.peerConnection.getSenders().find(s=>s.track?.kind==='video')?.replaceTrack(fresh));
-  }catch(e){say('Could not switch camera. End and start again.')}
+    outs.forEach(o=>o.video?.replaceTrack(fresh));
+  }catch(e){say('Could not switch camera. Leave and start again.')}
 };
-$('draws').onclick=()=>{showDraw=!showDraw;$('draws').textContent=showDraw?'Hide drawings':'Show drawings'};
+$('draws').onclick=()=>{showDraw=!showDraw;$('draws').textContent=showDraw?'Hide drawing':'Show drawing'};
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
-$('theme').onclick=()=>document.body.classList.toggle('light');
 
 /* ---------- Screenshot and recording ---------- */
-const film=document.createElement('canvas');film.width=1280;film.height=720;
-const m=film.getContext('2d');
-let recorder=null,audioCtx,mixer,recTimer;
-function compose(){
-  const list=tiles(),cols=list.length>1?2:1,rows=Math.ceil(list.length/cols)||1,cw=1280/cols,ch=720/rows;
-  m.fillStyle='#171033';m.fillRect(0,0,1280,720);
-  list.forEach((t,i)=>{
-    const x=(i%cols)*cw,y=Math.floor(i/cols)*ch,k=Math.min(cw/t.w,ch/t.h),w=t.w*k,h=t.h*k,l=x+(cw-w)/2,top=y+(ch-h)/2;
-    if(t.cam&&t.video.videoWidth){
-      m.save();
-      if(t.mirror){m.translate(l+w,top);m.scale(-1,1);m.drawImage(t.video,0,0,w,h)}else m.drawImage(t.video,l,top,w,h);
-      m.restore();
-    }
-    m.drawImage(t.canvas,l,top,w,h);
-    m.fillStyle='#fff';m.font='22px sans-serif';m.fillText(t.name,x+10,y+ch-12);
-  });
+const film=document.createElement('canvas'),m=film.getContext('2d');
+let recorder=null,recorded=null,recTimer;
+function compose(t){
+  const w=film.width,h=film.height,k=Math.min(w/t.w,h/t.h),dw=t.w*k,dh=t.h*k,x=(w-dw)/2,y=(h-dh)/2;
+  m.fillStyle='#171033';m.fillRect(0,0,w,h);
+  if(t.cam&&t.video.videoWidth){
+    m.save();
+    if(t.mirror){m.translate(x+dw,y);m.scale(-1,1);m.drawImage(t.video,0,0,dw,dh)}else m.drawImage(t.video,x,y,dw,dh);
+    m.restore();
+  }
+  m.drawImage(t.canvas,x,y,dw,dh);
 }
 function download(href,name){const a=document.createElement('a');a.href=href;a.download=name;a.click()}
-$('shot').onclick=()=>{compose();download(film.toDataURL(),'class-'+Date.now()+'.png')};
-function mixIn(stream){if(recorder&&stream?.getAudioTracks().length)audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(mixer)}
+$('shot').onclick=()=>{const t=active();if(!t||recorder&&t!==recorded)return;if(!recorder){film.width=t.w;film.height=t.h}compose(t);download(film.toDataURL(),'live-'+Date.now()+'.png')};
 function stopRecording(){
-  clearTimeout(recTimer);if(recorder?.state!=='inactive')recorder?.stop();
-  recorder=null;$('rec').hidden=true;$('record').textContent='Record';
+  clearTimeout(recTimer);if(recorder&&recorder.state!=='inactive')recorder.stop();
+  recorder=recorded=null;$('record').textContent='⏺ Record';
 }
 $('record').onclick=()=>{
   if(recorder)return stopRecording();
+  const t=active();if(!t)return;
   try{
-    audioCtx||=new AudioContext();audioCtx.resume();mixer=audioCtx.createMediaStreamDestination();
-    compose();
-    const out=new MediaStream([...film.captureStream(30).getVideoTracks(),...mixer.stream.getAudioTracks()]);
-    const rec=new MediaRecorder(out),parts=[],began=Date.now();
+    film.width=t.w;film.height=t.h;compose(t);
+    const audio=t.video.srcObject?.getAudioTracks()||[];
+    const rec=new MediaRecorder(new MediaStream([...film.captureStream(30).getVideoTracks(),...audio])),parts=[];
+    const title=t.name+' · '+new Date().toLocaleString();
     rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
     rec.onstop=async()=>{
       const blob=new Blob(parts,{type:rec.mimeType||parts[0]?.type||'video/webm'});if(!blob.size)return;
-      const item={id:crypto.randomUUID(),title:'Class '+new Date().toLocaleString(),created_at:new Date().toISOString(),duration:Math.round((Date.now()-began)/1000),file_size:blob.size,mime_type:blob.type,blob};
+      const item={id:uid(),title,blob};
       try{await db('put',item)}catch(e){memory.set(item.id,item)}
-      await upload(item);list();
+      list();
     };
-    rec.start(1000);recorder=rec;
-    tiles().forEach(t=>mixIn(t.video.srcObject));
-    $('rec').hidden=false;$('record').textContent='Stop recording';
+    rec.start(1000);recorder=rec;recorded=t;$('record').textContent='⏹ Stop recording';
     recTimer=setTimeout(stopRecording,300000);
   }catch(e){say('Recording is not supported here: '+e.message)}
 };
 
-/* ---------- My Recordings ---------- */
-const sb=CONFIG.SUPABASE_URL.startsWith('https')&&window.supabase?window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY):null;
+/* ---------- My Recordings (saved on this device) ---------- */
 const memory=new Map();
-const idb=new Promise((ok,no)=>{const q=indexedDB.open('airclass',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+const idb=new Promise((ok,no)=>{const q=indexedDB.open('airlive',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
 idb.catch(()=>{});
 async function db(op,arg){const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('r','readwrite'),q=t.objectStore('r')[op](arg);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
-async function user(){
-  let {data}=await sb.auth.getSession();
-  if(!data.session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data=r.data}
-  $('uid').textContent='Your user ID: '+data.session.user.id;return data.session.user.id;
-}
-async function upload(item){
-  if(!sb)return;
-  try{
-    const id=await user(),{blob,...row}=item,path=id+'/'+item.id+(item.mime_type.includes('mp4')?'.mp4':'.webm');
-    let r=await sb.storage.from('touchless-recordings').upload(path,blob,{contentType:item.mime_type.split(';')[0],upsert:true});if(r.error)throw r.error;
-    r=await sb.from('recordings').upsert({...row,user_id:id,storage_path:path});if(r.error)throw r.error;
-    memory.delete(item.id);await db('delete',item.id);
-  }catch(e){say('Upload failed, kept on this device: '+e.message)}
-}
 function card(x){
-  const d=document.createElement('div');d.className='card';
-  d.textContent=`${x.title} · ${x.duration}s · ${(x.file_size/1048576).toFixed(1)} MB · ${x.blob?'On this device':'Uploaded'} `;
-  const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f().catch(e=>say(e.message));d.append(b)};
-  let saved;
-  const url=async()=>{
-    if(x.blob)return saved||=URL.createObjectURL(x.blob);
-    const r=await sb.storage.from('touchless-recordings').createSignedUrl(x.storage_path,3600);if(r.error)throw r.error;return r.data.signedUrl;
-  };
-  btn('Play',async()=>{let v=d.querySelector('video');if(!v){v=document.createElement('video');v.controls=v.playsInline=true;d.append(v)}v.src=await url();await v.play()});
-  btn('Download',async()=>download(await url(),'class-'+x.id+(x.mime_type.includes('mp4')?'.mp4':'.webm')));
-  if(x.blob&&sb)btn('Retry upload',async()=>{await upload(x);await list()});
-  btn('Delete',async()=>{
-    if(!confirm('Delete this recording?'))return;
-    if(x.blob){memory.delete(x.id);await db('delete',x.id)}
-    else{let r=await sb.storage.from('touchless-recordings').remove([x.storage_path]);if(r.error)throw r.error;r=await sb.from('recordings').delete().eq('id',x.id);if(r.error)throw r.error}
-    await list();
-  });
+  const d=document.createElement('div');d.className='card';d.textContent=x.title+' ';
+  const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;d.append(b)};
+  let saved;const url=()=>saved||=URL.createObjectURL(x.blob);
+  btn('Play',()=>{let v=d.querySelector('video');if(!v){v=document.createElement('video');v.controls=v.playsInline=true;d.append(v)}v.src=url();v.play()});
+  btn('Download',()=>download(url(),'live-'+x.id+(x.blob.type.includes('mp4')?'.mp4':'.webm')));
+  btn('Delete',async()=>{if(!confirm('Delete this recording?'))return;memory.delete(x.id);await db('delete',x.id).catch(()=>{});list()});
   return d;
 }
 async function list(){
   const all=new Map((await db('getAll').catch(()=>[])).map(x=>[x.id,x]));memory.forEach((v,k)=>all.set(k,v));
-  if(sb)try{await user();const r=await sb.from('recordings').select('*');if(r.error)throw r.error;r.data.forEach(x=>all.has(x.id)||all.set(x.id,x))}catch(e){say('Cloud unavailable: '+e.message)}
-  $('list').replaceChildren(...(all.size?[...all.values()].map(card):['This is a cool Air-Draw project that lets you draw in the air.']));
+  $('list').replaceChildren(...(all.size?[...all.values()].map(card):['No recordings yet.']));
 }
 
-/* ---------- Tap = draw live, hold 3 seconds = watch ---------- */
+/* ---------- Tap = go live, hold 3 seconds = watch ---------- */
 let press,downAt=0,longPressed=false;
-const go=$('go'),cancel=()=>clearTimeout(press);
-go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('');press=setTimeout(()=>{longPressed=true;watch()},3000)};
+const go=$('go'),cancel=()=>{clearTimeout(press);go.classList.remove('holding')};
+go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;downAt=Date.now();go.classList.add('holding');press=setTimeout(()=>{longPressed=true;cancel();watch()},3000)};
 go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
-go.onclick=e=>{cancel();if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;if(!role)say('Tap to go live, or hold 3 seconds to watch.');return}start()};
+go.onclick=e=>{cancel();if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;return}start()};
 go.oncontextmenu=e=>e.preventDefault();
 
 list();render();
