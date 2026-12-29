@@ -2,427 +2,534 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Air Draw Studio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Air Draw Class Studio</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #171033; color: #fff; font-family: system-ui, sans-serif; }
-  video, canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
-  video { object-fit: cover; transform: scaleX(-1); }
-  canvas { pointer-events: none; }
-  #bar { position: fixed; z-index: 2; top: 6px; left: 4px; right: 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
-  button { height: 40px; min-width: 40px; padding: 0 11px; border: 2px solid #fff8; border-radius: 20px; background: #171033bb; color: #fff; font-size: 13px; font-weight: bold; cursor: pointer; }
-  button.on { background: #fff; color: #171033; }
-  button.color.on { border: 5px solid #fff; }
-  button.hover { transform: scale(1.2); border-color: #ffd23f; }
-  #start { position: fixed; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); height: 72px; padding: 0 40px; font-size: 22px; background: #ff3ea5; }
-  #status { position: fixed; z-index: 2; bottom: 12px; left: 8px; right: 8px; margin: auto; width: fit-content; padding: 8px 16px; border-radius: 20px; background: #171033dd; font-size: 14px; text-align: center; }
+:root{--bg:#060817;--panel:#10152bdd;--a:#4de8ff;--b:#a579ff;--c:#ff79c6;--t:#eef3ff;--line:#ffffff2c;--f:#151b36}
+body.light{--bg:#f2f5ff;--panel:#fff;--a:#08788a;--b:#6436c9;--c:#b31f6d;--t:#111827;--line:#0002;--f:#eef1fb}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(circle at top,#6436c933,transparent 60%),var(--bg);color:var(--t);font:14px system-ui,sans-serif;min-height:100vh}
+main{max-width:1100px;margin:auto;padding:12px}h1{margin:0;color:var(--a)}h2{font-size:13px;text-transform:uppercase;color:var(--b);margin:0 0 8px}
+.center{text-align:center}
+button,select,input{background:var(--f);color:var(--t);border:1px solid var(--line);border-radius:10px;padding:8px}button{cursor:pointer}button.on{border-color:var(--c);color:var(--c)}
+#go{display:block;margin:12px auto 4px;padding:16px 44px;font-weight:700;border-color:var(--c);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body:not([data-role]) .in,body:not([data-role="p"]) .me,body[data-role] .out{display:none!important}
+#controls{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+#room{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px;align-items:start}
+.tile{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:4/3}
+.tile.big{grid-column:1/-1;order:-1}
+.tile video,.tile canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tile.mine canvas{touch-action:none}
+.tile.space{background:radial-gradient(#fff6 1px,transparent 1px) 0 0/34px 34px,radial-gradient(circle,#29145c,#03040c)}.tile.space video{opacity:0}
+.tile .name{position:absolute;left:6px;bottom:6px;z-index:2;padding:4px 10px;background:#000a;color:#fff}
+#bar{position:absolute;top:4px;left:4px;right:4px;z-index:2;display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+#bar button{min-width:30px;height:30px;padding:0 8px;font-size:11px;background:#171033bb;color:#fff;border:2px solid #fff6;border-radius:15px}
+#bar button.on,#bar button.hover{border-color:#ffd23f;transform:scale(1.12)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:5px 0}
+#chat{max-height:160px;overflow:auto;overflow-wrap:anywhere}#form{display:flex;gap:6px;margin-top:6px}#form input{flex:1;min-width:0}
+#flags{position:fixed;top:8px;right:10px;z-index:9;font-weight:700;color:var(--c);text-align:right}
+.float{position:fixed;bottom:0;font-size:40px;pointer-events:none;z-index:9;animation:up 2.5s ease-out forwards}@keyframes up{to{transform:translateY(-70vh);opacity:0}}
+.card{border-top:1px solid var(--line);padding:8px 0}.card video{width:100%}.card button{margin:4px 4px 0 0}
 </style>
 </head>
 <body>
-<video id="video" autoplay playsinline muted></video>
-<canvas id="art"></canvas>
-<canvas id="fx"></canvas>
-<div id="bar" hidden></div>
-<button id="start">Start</button>
-<div id="status">☝️ Draw ✌️ Move 🤏 Drag 🖐️ Erase ✊ Rest 👍 Fireworks</div>
+<div id="flags"><div id="live" hidden></div><div id="rec" hidden></div></div>
+<main>
+<header class="center"><h1>Air Draw Class Studio</h1><div>Draw in space. Talk it out.</div></header>
+<button id="go" class="out">START</button>
+<div class="center out"></div>
+<p class="center out"><label style="justify-content:center">Your name <input id="nick" maxlength="20"></label></p>
+<p class="center" id="status" role="status">Use earphones to avoid echo.</p>
+
+<div id="controls">
+<button id="mic" class="me">Mute mic</button>
+<button id="cam" class="me">Space mode</button>
+<button id="flip" class="me">Flip cam</button>
+<button class="in react">👏</button><button class="in react">❤️</button><button class="in react">😂</button><button class="in react">🔥</button>
+<button id="raise" class="in">✋ Raise hand</button>
+<button id="draws" class="in">Hide drawings</button>
+<button id="record" class="in">Record</button>
+<button id="shot" class="in">Screenshot</button>
+<button id="full" class="in">Fullscreen</button>
+<button id="hear" hidden>Tap to hear</button>
+<button id="end" class="in">Leave</button>
+<button id="theme">Theme</button>
+</div>
+
+<div id="room" class="in"></div>
+
+<section class="in"><h2></h2><div id="chat"></div><form id="form"><input id="text" maxlength="200" placeholder="Ask a question" autocomplete="off"><button>Send</button></form></section>
+<section class="me"><h2>Gesture configuration</h2><div id="gest"></div><p>You can also draw with your finger on your own video.</p></section>
+<section><h2></h2><p></p><p id="uid"></p><div id="list"></div></section>
+</main>
 
 <script type="module">
-const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-const $ = id => document.getElementById(id);
-const video = $("video"), art = $("art"), fx = $("fx"), bar = $("bar"), status = $("status");
-const a = art.getContext("2d"), f = fx.getContext("2d");
-const film = document.createElement("canvas"), m = film.getContext("2d");
-const brushes = ["Neon", "Electric", "Fire", "Stars"];
-let strokes = [], past = [], future = [], sparks = [];
-let color = "#00e5ff", size = 8, snap = false, facing = "user", brush = "Neon", sym = 1;
-let current = null, grabbed = null, grabAt = null, erasing = false, dirty = true, recorder = null;
-let point = null, hovered = null, since = 0, fired = false, lastTime = -1, lastBoom = 0;
-let mode = "rest", candidate = "rest", count = 0, misses = 0;
+/* Host on any HTTPS site and share that one address. Change CHANNEL to your own unique text.
+ICE_SERVERS: optional TURN server for networks that block direct video.
+Supabase (optional): PUBLIC values only, enable Anonymous sign-ins, create private bucket "touchless-recordings" and table:
+create table recordings(id uuid primary key,user_id uuid not null default auth.uid() references auth.users,title text,storage_path text,duration int,file_size bigint,mime_type text,created_at timestamptz default now());
+alter table recordings enable row level security;
+create policy own_rows on recordings for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy own_files on storage.objects for all to authenticated using(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text) with check(bucket_id='touchless-recordings' and (storage.foldername(name))[1]=auth.uid()::text); */
+const CONFIG={CHANNEL:'airclass-k7q2m9x4',SUPABASE_URL:'',SUPABASE_ANON_KEY:'',ICE_SERVERS:[]};
+const MAX_ON_CAMERA=4, VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 
-const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-const copy = () => JSON.stringify(strokes);
-const remember = () => { past.push(copy()); if (past.length > 40) past.shift(); future = []; };
-const travel = (from, to) => {
-  if (!from.length) return;
-  finish();
-  to.push(copy());
-  strokes = JSON.parse(from.pop());
-  dirty = true;
-};
+const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+const opts=()=>CONFIG.ICE_SERVERS.length?{config:{iceServers:CONFIG.ICE_SERVERS}}:{};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+let role=null,starting=false,peer,dir,link,roster=[],mine=null,local=null,facing='user',showDraw=true,wake;
+const subs=new Map(),outs=new Map(),gone=new Set();
+try{$('nick').value=localStorage.getItem('nick')||''}catch(e){}
+if(!$('nick').value)$('nick').value='Student '+Math.floor(Math.random()*900+100);
+$('nick').onchange=()=>{try{localStorage.setItem('nick',$('nick').value)}catch(e){}};
 
-function button(label, action) {
-  const b = document.createElement("button");
-  b.textContent = label;
-  b.onclick = () => action(b);
-  bar.appendChild(b);
-  return b;
+/* ---------- Tiles ---------- */
+function makeTile(name,isMine){
+  const el=document.createElement('div');el.className='tile'+(isMine?' mine':'');
+  const video=document.createElement('video');video.autoplay=video.playsInline=true;video.muted=!!isMine;
+  const canvas=document.createElement('canvas'),label=document.createElement('button');
+  label.className='name';label.textContent=name+' ⤢';label.onclick=()=>el.classList.toggle('big');
+  el.append(video,canvas,label);$('room').append(el);
+  return{el,video,canvas,name,strokes:[],map:new Map(),w:640,h:480,mirror:true,cam:true};
 }
+const tiles=()=>[...(mine?[mine]:[]),...[...subs.values()].map(s=>s.tile)];
 
-const colors = ["#00e5ff", "#ff3ea5", "#7cff4f", "#ffd23f", "#ffffff", "rainbow"].map(c => {
-  const b = button("", () => {
-    color = c;
-    colors.forEach(x => x.classList.toggle("on", x === b));
+/* ---------- Room: a small directory plus direct video ---------- */
+function join(as){
+  role=as;document.body.dataset.role=as;$('end').textContent=as==='p'?'End session':'Leave';
+  const p=peer=new Peer(opts());
+  p.on('open',()=>{if(peer===p)as==='p'?claim():register()});
+  p.on('connection',c=>{
+    if(role!=='p')return c.close();
+    c.on('open',()=>{outs.get(c.peer)?.call.close();outs.set(c.peer,{conn:c,call:p.call(c.peer,local)});c.send(snapshot(mine.strokes))});
+    c.on('close',()=>{const o=outs.get(c.peer);if(o?.conn===c){o.call.close();outs.delete(c.peer)}});
   });
-  b.className = "color";
-  b.ariaLabel = c;
-  b.style.background = c === "rainbow" ? "conic-gradient(red,yellow,lime,cyan,blue,magenta,red)" : c;
-  return b;
-});
-colors[0].classList.add("on");
+  p.on('call',call=>{
+    const s=subs.get(call.peer);if(!s)return call.close();
+    s.call=call;call.answer();
+    call.on('stream',st=>{
+      if(s.tile.video.srcObject===st)return;
+      s.tile.video.srcObject=st;s.live=true;play(s.tile.video);mixIn(st);
+    });
+    call.on('close',()=>unsub(call.peer,s));
+    call.peerConnection.addEventListener('connectionstatechange',()=>{if(call.peerConnection.connectionState==='failed')unsub(call.peer,s)});
+  });
+  p.on('disconnected',()=>setTimeout(()=>{if(peer===p&&!p.destroyed&&p.disconnected)p.reconnect()},2000));
+  p.on('error',e=>{if(peer===p&&e.type!=='peer-unavailable')say('Connection problem: '+e.type)});
+}
+function claim(){ /* first person on camera keeps the list of who is live */
+  if(dir)return dir.open&&register();
+  const d=dir=new Peer(CONFIG.CHANNEL,opts());
+  d.on('open',()=>{if(dir===d){serve(d);register()}});
+  d.on('disconnected',()=>setTimeout(()=>{if(dir===d&&!d.destroyed&&d.disconnected)d.reconnect()},2000));
+  d.on('error',e=>{if(dir!==d||e.type==='peer-unavailable')return;d.destroy();dir=null;if(e.type==='unavailable-id')register()});
+}
+function serve(d){
+  const members=new Map();
+  const list=()=>[...members.values()].filter(m=>m.role==='p').map(m=>({id:m.id,name:m.name}));
+  const all=msg=>members.forEach((m,c)=>c.open&&c.send(msg));
+  d.on('connection',c=>{
+    c.on('data',m=>{
+      if(m.t==='hi'){
+        if(m.role==='p'&&list().length>=MAX_ON_CAMERA)return c.send({t:'full'});
+        members.set(c,{role:m.role,id:m.id,name:String(m.name).slice(0,20)});all({t:'roster',list:list()});
+      }else if(m.t==='msg'&&members.has(c))all({t:'msg',from:members.get(c).name,text:String(m.text).slice(0,200)});
+    });
+    c.on('close',()=>{members.delete(c);all({t:'roster',list:list()})});
+  });
+}
+function register(){
+  if(link||!peer?.open)return;
+  const c=link=peer.connect(CONFIG.CHANNEL,{reliable:true});
+  c.on('open',()=>{
+    c.send({t:'hi',role,id:peer.id,name:$('nick').value});
+    $('live').hidden=role!=='p';
+    say(role==='w'?'Watching the class.':local.getAudioTracks().length?'':'');
+  });
+  c.on('data',m=>{
+    if(m.t==='roster'){roster=m.list;sync()}
+    else if(m.t==='msg')show(m.from,m.text);
+    else if(m.t==='full'){leave();say('All camera spots are taken. Hold 3 seconds to watch.')}
+  });
+  c.on('close',()=>{if(link===c)link=null});
+  setTimeout(()=>{if(link===c&&!c.open){link=null;if(role==='w')say('Waiting for someone to go live…')}},6000);
+}
+function sync(){
+  roster.forEach(({id,name})=>{
+    if(id===peer.id||subs.has(id)||gone.has(id))return;
+    const s={tile:makeTile(name),born:Date.now()};subs.set(id,s);
+    const c=s.conn=peer.connect(id,{reliable:true});
+    c.on('data',m=>{if(m==='bye'){gone.add(id);unsub(id,s)}else apply(s.tile,m)});
+    c.on('close',()=>unsub(id,s));
+  });
+}
+function unsub(id,s){
+  if(subs.get(id)!==s)return;
+  subs.delete(id);s.call?.close();s.conn?.close();s.tile.el.remove();
+}
+setInterval(()=>{
+  if(!role||!peer?.open)return;
+  if(!link)role==='p'?claim():register();
+  subs.forEach((s,id)=>{if(!s.live&&Date.now()-s.born>12000)unsub(id,s)});
+  sync();
+},3000);
+function play(v){v.play().catch(()=>{v.muted=true;v.play().catch(()=>{});$('hear').hidden=false})}
+$('hear').onclick=()=>{subs.forEach(s=>{s.tile.video.muted=false;s.tile.video.play().catch(()=>{})});$('hear').hidden=true};
 
-button("Neon", b => { brush = brushes[(brushes.indexOf(brush) + 1) % brushes.length]; b.textContent = brush; });
-button("Mirror 1", b => { sym = sym === 1 ? 2 : sym === 2 ? 6 : 1; b.textContent = "Mirror " + sym; });
-button("Size 8", b => { size = size >= 24 ? 4 : size + 4; b.textContent = "Size " + size; });
-button("Shapes", b => { snap = !snap; b.classList.toggle("on", snap); });
-button("Undo", () => travel(past, future));
-button("Redo", () => travel(future, past));
-button("Clear", () => { finish(); remember(); strokes = []; dirty = true; });
-button("Hide cam", b => {
-  const hidden = video.style.opacity !== "0";
-  video.style.opacity = hidden ? "0" : "1";
-  b.classList.toggle("on", hidden);
-});
-button("Flip cam", async () => {
-  facing = facing === "user" ? "environment" : "user";
-  try { await openCamera(); } catch (e) { status.textContent = "Camera error: " + e.message; }
-});
-button("Save", () => {
-  compose(false);
-  download(film.toDataURL(), "air-drawing.png");
-});
-button("Record", b => {
-  if (recorder) {
-    recorder.stop();
-    recorder = null;
-    b.textContent = "Record";
-    b.classList.remove("on");
-    return;
+/* ---------- Drawing sync ---------- */
+let version=0,sent=new Map(),lastSig='';
+function snapshot(upd){return{t:'d',w:mine.w,h:mine.h,mirror:mine.mirror,cam:mine.cam,ids:mine.strokes.map(s=>s.id),upd}}
+function apply(t,m){
+  Object.assign(t,{w:m.w,h:m.h,mirror:m.mirror,cam:m.cam});
+  m.upd.forEach(s=>t.map.set(s.id,s));
+  t.strokes=m.ids.map(id=>t.map.get(id)).filter(Boolean);
+  t.map=new Map(t.strokes.map(s=>[s.id,s]));
+}
+setInterval(()=>{
+  if(role!=='p'||!mine)return;
+  const sig=[mine.w,mine.h,mine.mirror,mine.cam,...mine.strokes.map(s=>s.id+':'+s.v)].join();
+  if(sig===lastSig)return;lastSig=sig;
+  const msg=snapshot(mine.strokes.filter(s=>sent.get(s.id)!==s.v));
+  sent=new Map(mine.strokes.map(s=>[s.id,s.v]));
+  outs.forEach(o=>o.conn.open&&o.conn.send(msg));
+},150);
+
+/* ---------- Brushes and editing ---------- */
+const brushes=['Neon','Electric','Fire','Stars'];
+let color='#00e5ff',size=8,brush='Neon',sym=1,snap=false,past=[],future=[],current=null,grabbed=null,grabAt=null,erasing=false,finger=false;
+const dist=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
+const unit=()=>mine.w/480;
+const remember=()=>{past.push(JSON.stringify(mine.strokes));if(past.length>30)past.shift();future=[]};
+function travel(from,to){if(!mine||!from.length)return;finish();to.push(JSON.stringify(mine.strokes));mine.strokes=JSON.parse(from.pop())}
+function extend(s,to){
+  const from=s.points[s.points.length-1],n=Math.ceil(dist(from,to)/8);
+  for(let i=1;i<=n;i++)s.points.push({x:Math.round(from.x+(to.x-from.x)*i/n),y:Math.round(from.y+(to.y-from.y)*i/n)});
+  if(n)s.v=++version;
+}
+function begin(at){
+  remember();
+  current={id:uid(),v:++version,color,size:size*unit(),brush,sym,points:[{x:Math.round(at.x),y:Math.round(at.y)}]};
+  mine.strokes.push(current);if(mine.strokes.length>120)mine.strokes.shift();
+}
+function perfect(p){
+  const a=p[0],b=p[p.length-1],len=p.slice(1).reduce((t,q,i)=>t+dist(p[i],q),0);
+  if(dist(a,b)>len*.9)return[a,b];
+  if(dist(a,b)>len*.2)return p;
+  const xs=p.map(q=>q.x),ys=p.map(q=>q.y),x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys);
+  const cx=(x1+x2)/2,cy=(y1+y2)/2,rx=(x2-x1)/2,ry=(y2-y1)/2;
+  if(rx<15||ry<15)return p;
+  const err=p.reduce((t,q)=>t+Math.abs(Math.hypot((q.x-cx)/rx,(q.y-cy)/ry)-1),0)/p.length;
+  if(err<.12)return Array.from({length:61},(_,i)=>({x:cx+rx*Math.cos(i*Math.PI/30),y:cy+ry*Math.sin(i*Math.PI/30)}));
+  return[{x:x1,y:y1},{x:x2,y:y1},{x:x2,y:y2},{x:x1,y:y2},{x:x1,y:y1}];
+}
+function finish(){
+  if(current&&snap&&current.points.length>5){current.points=perfect(current.points);current.v=++version}
+  current=grabbed=null;erasing=false;
+}
+function erase(at){
+  const next=[],r=40*unit();let hit=false;
+  for(const s of mine.strokes){
+    if(!s.points.some(q=>dist(q,at)<r)){next.push(s);continue}
+    hit=true;let part=[];
+    const keep=()=>{if(part.length>1)next.push({...s,id:uid(),v:++version,points:part});part=[]};
+    s.points.forEach(q=>dist(q,at)<r?keep():part.push(q));keep();
   }
-  compose(true);
-  const chunks = [];
-  const rec = new MediaRecorder(film.captureStream(30));
-  rec.ondataavailable = e => chunks.push(e.data);
-  rec.onstop = () => {
-    const type = rec.mimeType || "video/webm";
-    download(URL.createObjectURL(new Blob(chunks, { type })), "air-draw." + (type.includes("mp4") ? "mp4" : "webm"));
-  };
-  rec.start();
-  recorder = rec;
-  b.textContent = "Stop";
-  b.classList.add("on");
-});
-
-function download(href, name) {
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = name;
-  link.click();
+  if(!hit)return;
+  if(!erasing){remember();erasing=true}
+  mine.strokes=next;
 }
-
-function compose(withCamera) {
-  if (film.width !== art.width || film.height !== art.height) {
-    film.width = art.width;
-    film.height = art.height;
-  }
-  m.fillStyle = "#171033";
-  m.fillRect(0, 0, film.width, film.height);
-  if (withCamera && video.style.opacity !== "0") {
-    const s = Math.max(film.width / video.videoWidth, film.height / video.videoHeight);
-    const w = video.videoWidth * s, h = video.videoHeight * s;
-    m.save();
-    if (facing === "user") { m.translate(film.width, 0); m.scale(-1, 1); }
-    m.drawImage(video, (film.width - w) / 2, (film.height - h) / 2, w, h);
-    m.restore();
-  }
-  m.drawImage(art, 0, 0);
-  m.drawImage(fx, 0, 0);
-}
-
-function resize() {
-  art.width = fx.width = innerWidth;
-  art.height = fx.height = innerHeight;
-  dirty = true;
-}
-addEventListener("resize", resize);
-resize();
-
-async function openCamera() {
-  video.srcObject?.getTracks().forEach(t => t.stop());
-  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 } } });
-  video.style.transform = facing === "user" ? "scaleX(-1)" : "none";
-  await video.play();
-}
-
-function screen(l) {
-  const s = Math.max(innerWidth / video.videoWidth, innerHeight / video.videoHeight);
-  const w = video.videoWidth * s, h = video.videoHeight * s;
-  const x = facing === "user" ? 1 - l.x : l.x;
-  return { x: (innerWidth - w) / 2 + x * w, y: (innerHeight - h) / 2 + l.y * h };
-}
-
-function glow(ctx, s, tone, width) {
-  const p = s.points;
-  const step = tone === "rainbow" ? 4 : p.length;
-  ctx.lineCap = ctx.lineJoin = "round";
-  ctx.lineWidth = width;
-  ctx.shadowBlur = 16;
-  for (let i = 0; i < p.length - 1; i += step) {
-    ctx.strokeStyle = ctx.shadowColor = tone === "rainbow" ? `hsl(${(i * 3) % 360} 100% 60%)` : tone;
-    ctx.beginPath();
-    ctx.moveTo(p[i].x, p[i].y);
-    for (let k = i + 1; k <= Math.min(i + step, p.length - 1); k++) ctx.lineTo(p[k].x, p[k].y);
-    ctx.stroke();
-  }
-}
-
-function style(ctx, s) {
-  const p = s.points, t = performance.now();
-  const tint = i => s.color === "rainbow" ? `hsl(${(t / 10 + i * 3) % 360} 100% 60%)` : s.color;
-  if (s.brush === "Neon") {
-    glow(ctx, s, s.color, s.size);
-    glow(ctx, s, "#ffffff", s.size / 3);
-  } else if (s.brush === "Electric") {
-    glow(ctx, s, s.color, s.size / 3);
-    ctx.strokeStyle = "#fff";
-    ctx.shadowColor = tint(0);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < p.length; i += 3) ctx.lineTo(p[i].x + (Math.random() - 0.5) * s.size * 3, p[i].y + (Math.random() - 0.5) * s.size * 3);
-    ctx.stroke();
-  } else if (s.brush === "Fire") {
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < p.length; i += 2) {
-      const rise = (t / 25 + i * 7) % 30;
-      ctx.fillStyle = `hsla(${45 - rise * 1.5} 100% 55% / ${0.7 - rise / 45})`;
-      ctx.beginPath();
-      ctx.arc(p[i].x + Math.sin(t / 90 + i) * 3, p[i].y - rise, s.size * (1 - rise / 40), 0, Math.PI * 2);
-      ctx.fill();
+function paint(ctx,s,w,h){
+  const p=s.points,t=performance.now();
+  const tone=i=>s.color==='rainbow'?`hsl(${(t/10+i*3)%360} 100% 60%)`:s.color;
+  for(let n=0;n<s.sym;n++){
+    ctx.save();ctx.translate(w/2,h/2);
+    if(s.sym===2)ctx.scale(n?-1:1,1);else ctx.rotate(n*Math.PI*2/s.sym);
+    ctx.translate(-w/2,-h/2);ctx.lineCap=ctx.lineJoin='round';
+    if(s.brush==='Fire'){
+      ctx.globalCompositeOperation='lighter';
+      for(let i=0;i<p.length;i+=2){const rise=(t/25+i*7)%30;ctx.fillStyle=`hsla(${45-rise*1.5} 100% 55% / ${.7-rise/45})`;ctx.beginPath();ctx.arc(p[i].x,p[i].y-rise,s.size*(1-rise/40),0,7);ctx.fill()}
+    }else if(s.brush==='Stars'){
+      ctx.font=`${s.size*2}px sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+      for(let i=0;i<p.length;i+=4){ctx.fillStyle=tone(i);ctx.fillText('✦',p[i].x,p[i].y)}
+    }else{
+      const jitter=s.brush==='Electric'?s.size*2:0;
+      const line=(c,width)=>{ctx.strokeStyle=ctx.shadowColor=c;ctx.lineWidth=width;ctx.beginPath();p.forEach(q=>ctx.lineTo(q.x+(Math.random()-.5)*jitter,q.y+(Math.random()-.5)*jitter));ctx.stroke()};
+      ctx.shadowBlur=14;line(tone(0),jitter?s.size/3:s.size);line('#fff',s.size/4);
     }
-  } else {
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.shadowBlur = 14;
-    for (let i = 0; i < p.length; i += 5) {
-      ctx.fillStyle = ctx.shadowColor = tint(i);
-      ctx.font = `${s.size * 2 + Math.sin(t / 150 + i) * s.size}px sans-serif`;
-      ctx.fillText("✦", p[i].x, p[i].y);
-    }
-  }
-}
-
-function paint(ctx, s) {
-  for (let i = 0; i < s.sym; i++) {
-    ctx.save();
-    ctx.translate(art.width / 2, art.height / 2);
-    if (s.sym === 2) ctx.scale(i ? -1 : 1, 1);
-    else ctx.rotate(i * Math.PI * 2 / s.sym);
-    ctx.translate(-art.width / 2, -art.height / 2);
-    style(ctx, s);
     ctx.restore();
   }
 }
 
-function extend(points, to) {
-  const from = points[points.length - 1];
-  const n = Math.ceil(dist(from, to) / 5);
-  for (let i = 1; i <= n; i++) points.push({ x: from.x + (to.x - from.x) * i / n, y: from.y + (to.y - from.y) * i / n });
+/* ---------- Toolbar on your own video ---------- */
+const bar=document.createElement('div');bar.id='bar';
+function tool(label,action){const b=document.createElement('button');b.textContent=label;b.onclick=()=>action(b);bar.append(b);return b}
+const colors=['#00e5ff','#ff3ea5','#7cff4f','#ffd23f','#ffffff','rainbow'].map(c=>{
+  const b=tool('',()=>{color=c;colors.forEach(x=>x.classList.toggle('on',x===b))});
+  b.ariaLabel=c;b.style.background=c==='rainbow'?'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)':c;return b;
+});
+colors[0].classList.add('on');
+tool('Neon',b=>{brush=brushes[(brushes.indexOf(brush)+1)%4];b.textContent=brush});
+tool('Size 8',b=>{size=size>=24?4:size+4;b.textContent='Size '+size});
+tool('Mirror 1',b=>{sym=sym===1?2:sym===2?6:1;b.textContent='Mirror '+sym});
+tool('Shapes',b=>{snap=!snap;b.classList.toggle('on',snap)});
+tool('Undo',()=>travel(past,future));
+tool('Redo',()=>travel(future,past));
+tool('Clear',()=>{finish();remember();mine.strokes=[]});
+
+/* ---------- Finger drawing ---------- */
+function touchDraw(c){
+  const at=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*c.width,y:(e.clientY-r.top)/r.height*c.height}};
+  c.onpointerdown=e=>{finish();finger=true;c.setPointerCapture(e.pointerId);begin(at(e))};
+  c.onpointermove=e=>{if(finger&&current)extend(current,at(e))};
+  c.onpointerup=c.onpointercancel=()=>{finger=false;finish()};
 }
 
-function perfect(p) {
-  const first = p[0], end = p[p.length - 1];
-  const length = p.slice(1).reduce((t, q, i) => t + dist(p[i], q), 0);
-  if (dist(first, end) > length * 0.9) {
-    const line = [first];
-    extend(line, end);
-    return line;
-  }
-  if (dist(first, end) > length * 0.2) return p;
-  const xs = p.map(q => q.x), ys = p.map(q => q.y);
-  const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
-  const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, rx = (x2 - x1) / 2, ry = (y2 - y1) / 2;
-  if (rx < 15 || ry < 15) return p;
-  const error = p.reduce((t, q) => t + Math.abs(Math.hypot((q.x - cx) / rx, (q.y - cy) / ry) - 1), 0) / p.length;
-  if (error < 0.12) return Array.from({ length: 121 }, (_, i) => ({ x: cx + rx * Math.cos(i * Math.PI / 60), y: cy + ry * Math.sin(i * Math.PI / 60) }));
-  const box = [{ x: x1, y: y1 }];
-  [[x2, y1], [x2, y2], [x1, y2], [x1, y1]].forEach(([x, y]) => extend(box, { x, y }));
-  return box;
+/* ---------- Hand gestures ---------- */
+const SHAPES={draw:'☝️ One finger',move:'✌️ Two fingers',grab:'🤏 Pinch',erase:'🖐️ Open hand',rest:'✊ Fist',party:'👍 Thumb up'};
+const ACTIONS={draw:'Draw',move:'Move',grab:'Drag',erase:'Erase',rest:'Rest',party:'Fireworks'};
+for(const k in SHAPES){
+  const l=document.createElement('label'),s=document.createElement('select');s.id='g-'+k;l.textContent=SHAPES[k];
+  for(const a in ACTIONS)s.add(new Option(ACTIONS[a],a));s.value=k;l.append(s);$('gest').append(l);
+}
+let tracker,loading,point=null,mode='rest',candidate='rest',count=0,misses=0,hovered=null,since=0,fired=false,lastTime=-1,lastBoom=0;
+function loadTracker(){
+  return loading||=(async()=>{
+    const {HandLandmarker,FilesetResolver}=await import(VISION+'/vision_bundle.mjs');
+    tracker=await HandLandmarker.createFromOptions(await FilesetResolver.forVisionTasks(VISION+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:1});
+  })().catch(e=>{loading=null;say('Hand tracking failed. Draw with your finger.')});
+}
+function read(h){
+  const up=(tip,pip)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.12;
+  const i=up(8,6),m=up(12,10),r=up(16,14),p=up(20,18);
+  if(dist(h[4],h[8])<dist(h[0],h[9])*.3&&(m||r||p))return'grab';
+  if(i&&m&&r&&p)return'erase';
+  if(i&&m&&!r&&!p)return'move';
+  if(i&&!m&&!r&&!p)return'draw';
+  if(!i&&!m&&!r&&!p&&h[4].y<h[5].y-dist(h[0],h[9])*.5)return'party';
+  return'rest';
+}
+function hover(at){
+  let target=null;
+  if(at){const r=mine.canvas.getBoundingClientRect();target=document.elementFromPoint(r.left+at.x/mine.w*r.width,r.top+at.y/mine.h*r.height)?.closest('#bar button')||null}
+  if(target!==hovered){hovered?.classList.remove('hover');target?.classList.add('hover');hovered=target;since=performance.now();fired=false}
+  if(target&&!fired&&performance.now()-since>800){fired=true;target.click()}
+}
+function track(hand){
+  if(!hand){if(++misses>4){finish();hover(null);point=null;mode=candidate='rest'}return}
+  misses=0;
+  const h=hand.map(l=>({x:(mine.mirror?1-l.x:l.x)*mine.w,y:l.y*mine.h}));
+  const seen=$('g-'+read(h)).value;
+  count=seen===candidate?count+1:1;candidate=seen;
+  if(count>=3&&seen!==mode){finish();mode=seen;point=null}
+  const raw=mode==='erase'?h[9]:h[8];
+  const k=point?Math.min(.9,.3+dist(point,raw)/80):1;
+  point=point?{x:point.x+(raw.x-point.x)*k,y:point.y+(raw.y-point.y)*k}:{...raw};
+  hover(mode==='draw'||mode==='move'?point:null);
+  if(hovered)return finish();
+  if(seen!==mode)return;
+  if(mode==='draw')current?extend(current,point):begin(point);
+  else if(mode==='erase')erase(point);
+  else if(mode==='grab'){
+    if(!grabbed){grabbed=mine.strokes.find(s=>s.points.some(q=>dist(q,point)<40*unit()));if(grabbed)remember()}
+    else{const dx=point.x-grabAt.x,dy=point.y-grabAt.y;grabbed.points=grabbed.points.map(q=>({x:Math.round(q.x+dx),y:Math.round(q.y+dy)}));grabbed.v=++version}
+    grabAt={...point};
+  }else if(mode==='party'&&Date.now()-lastBoom>2000){lastBoom=Date.now();send('🎆')}
 }
 
-function finish() {
-  if (current) {
-    if (snap && current.points.length > 5) current.points = perfect(current.points);
-    dirty = true;
-  }
-  current = grabbed = null;
-  erasing = false;
-}
-
-function erase(at) {
-  const next = [];
-  let hit = false;
-  for (const s of strokes) {
-    let part = [];
-    const keep = () => { if (part.length > 1) next.push({ ...s, points: part }); part = []; };
-    for (const q of s.points) {
-      if (dist(q, at) < 40) { hit = true; keep(); }
-      else part.push(q);
-    }
-    keep();
-  }
-  if (!hit) return;
-  if (!erasing) { remember(); erasing = true; }
-  strokes = next;
-  dirty = true;
-}
-
-function fireworks() {
-  const x = Math.random() * fx.width, y = Math.random() * fx.height * 0.6;
-  for (let i = 0; i < 90; i++) {
-    const angle = Math.random() * Math.PI * 2, speed = Math.random() * 9 + 2;
-    sparks.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: 1, color: `hsl(${Math.random() * 360} 100% 65%)` });
-  }
-}
-
-function read(h) {
-  const up = (tip, pip) => dist(h[tip], h[0]) > dist(h[pip], h[0]) * 1.12;
-  const i = up(8, 6), mid = up(12, 10), r = up(16, 14), p = up(20, 18);
-  if (dist(h[4], h[8]) < dist(h[0], h[9]) * 0.3 && (mid || r || p)) return "grab";
-  if (i && mid && r && p) return "erase";
-  if (i && mid && !r && !p) return "move";
-  if (i && !mid && !r && !p) return "draw";
-  if (!i && !mid && !r && !p && h[4].y < h[5].y - dist(h[0], h[9]) * 0.5) return "party";
-  return "rest";
-}
-
-function hover(at) {
-  const target = at ? document.elementFromPoint(at.x, at.y)?.closest("#bar button") : null;
-  if (target !== hovered) {
-    hovered?.classList.remove("hover");
-    target?.classList.add("hover");
-    hovered = target;
-    since = performance.now();
-    fired = false;
-  }
-  if (!target || fired) return 0;
-  const progress = Math.min((performance.now() - since) / 800, 1);
-  if (progress === 1) { fired = true; target.click(); }
-  return progress;
-}
-
-function update(hand) {
-  if (!hand) {
-    if (++misses > 4) {
-      finish();
-      hover(null);
-      point = null;
-      mode = candidate = "rest";
-    }
-    return 0;
-  }
-  misses = 0;
-  const h = hand.map(screen);
-  const seen = read(h);
-  count = seen === candidate ? count + 1 : 1;
-  candidate = seen;
-  if (count >= 3 && seen !== mode) { finish(); mode = seen; point = null; }
-
-  const raw = mode === "erase" ? h[9] : h[8];
-  const k = point ? Math.min(0.9, 0.3 + dist(point, raw) / 80) : 1;
-  point = point ? { x: point.x + (raw.x - point.x) * k, y: point.y + (raw.y - point.y) * k } : { ...raw };
-
-  const progress = hover(mode === "draw" || mode === "move" ? point : null);
-  if (hovered) { finish(); return progress; }
-  if (seen !== mode) return 0;
-
-  if (mode === "draw") {
-    if (!current) {
-      remember();
-      current = { color, size, brush, sym, points: [{ ...point }] };
-      strokes.push(current);
-    }
-    extend(current.points, point);
-    sparks.push({ x: point.x, y: point.y, vx: Math.random() * 4 - 2, vy: Math.random() * 4 - 2, life: 1, color: color === "rainbow" ? `hsl(${Math.random() * 360} 100% 65%)` : color });
-  } else if (mode === "erase") {
-    erase(point);
-  } else if (mode === "grab") {
-    if (!grabbed) {
-      grabbed = strokes.find(s => s.points.some(q => dist(q, point) < 40));
-      if (grabbed) remember();
-    } else {
-      const dx = point.x - grabAt.x, dy = point.y - grabAt.y;
-      grabbed.points = grabbed.points.map(q => ({ x: q.x + dx, y: q.y + dy }));
-      dirty = true;
-    }
-    grabAt = { ...point };
-  } else if (mode === "party" && performance.now() - lastBoom > 500) {
-    lastBoom = performance.now();
-    fireworks();
-  }
-  return 0;
-}
-
-function render(progress) {
-  if (dirty || strokes.some(s => s.brush !== "Neon")) {
-    a.clearRect(0, 0, art.width, art.height);
-    strokes.filter(s => s !== current).forEach(s => paint(a, s));
-    dirty = false;
-  }
-  f.clearRect(0, 0, fx.width, fx.height);
-  if (current) paint(f, current);
-  sparks = sparks.filter(s => (s.life -= 0.03) > 0);
-  for (const s of sparks) {
-    f.globalAlpha = s.life;
-    f.fillStyle = s.color;
-    f.fillRect(s.x += s.vx, s.y += s.vy, 4, 4);
-  }
-  f.globalAlpha = 1;
-  if (point) {
-    f.lineWidth = 3;
-    f.strokeStyle = mode === "grab" ? "#ffd23f" : "#fff";
-    f.beginPath();
-    f.arc(point.x, point.y, mode === "erase" ? 40 : 9, 0, Math.PI * 2);
-    f.stroke();
-    if (progress) {
-      f.strokeStyle = "#ffd23f";
-      f.lineWidth = 6;
-      f.beginPath();
-      f.arc(point.x, point.y, 28, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
-      f.stroke();
+/* ---------- Screen loop ---------- */
+function render(){
+  if(mine&&mine.video.videoWidth){
+    mine.w=mine.video.videoWidth;mine.h=mine.video.videoHeight;
+    if(tracker&&!finger&&mine.cam&&mine.video.currentTime!==lastTime){
+      lastTime=mine.video.currentTime;
+      try{track(tracker.detectForVideo(mine.video,performance.now()).landmarks[0])}catch(e){}
     }
   }
-  if (recorder) compose(true);
+  tiles().forEach(t=>{
+    const c=t.canvas,x=c.getContext('2d');
+    if(c.width!==t.w||c.height!==t.h){c.width=t.w;c.height=t.h;t.el.style.aspectRatio=t.w+'/'+t.h}
+    t.video.style.transform=t.mirror?'scaleX(-1)':'none';
+    t.el.classList.toggle('space',!t.cam);
+    x.clearRect(0,0,t.w,t.h);
+    if(showDraw)t.strokes.forEach(s=>paint(x,s,t.w,t.h));
+    if(t===mine&&point){x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(point.x,point.y,mode==='erase'?40*unit():10,0,7);x.stroke()}
+  });
+  if(recorder)compose();
+  requestAnimationFrame(render);
 }
 
-$("start").onclick = async () => {
-  $("start").hidden = true;
-  status.textContent = "Loading, please wait...";
-  try {
-    await openCamera();
-    const { HandLandmarker, FilesetResolver } = await import(CDN + "/vision_bundle.mjs");
-    const files = await FilesetResolver.forVisionTasks(CDN + "/wasm");
-    const tracker = await HandLandmarker.createFromOptions(files, {
-      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" },
-      runningMode: "VIDEO",
-      numHands: 1
-    });
-    bar.hidden = false;
-    let progress = 0;
-    const loop = () => {
-      if (video.readyState > 1 && video.currentTime !== lastTime) {
-        lastTime = video.currentTime;
-        progress = update(tracker.detectForVideo(video, performance.now()).landmarks[0]);
-        status.textContent = { draw: "☝️ Drawing", move: "✌️ Moving", grab: "🤏 Dragging", erase: "🖐️ Erasing", rest: "✊ Resting", party: "👍 Fireworks" }[mode];
-      }
-      render(progress);
-      requestAnimationFrame(loop);
-    };
-    loop();
-  } catch (e) {
-    status.textContent = "Could not start: " + e.message;
-    $("start").hidden = false;
+/* ---------- Chat and reactions ---------- */
+const EMOJIS=['👏','❤️','😂','🔥','🎆'];
+function send(text){if(link?.open)link.send({t:'msg',text})}
+function show(from,text){
+  if(EMOJIS.includes(text)){
+    const f=document.createElement('div');f.className='float';f.textContent=text;f.style.left=Math.random()*80+'%';
+    document.body.append(f);setTimeout(()=>f.remove(),2500);return;
   }
+  const d=document.createElement('div');d.textContent=from+': '+text;$('chat').append(d);$('chat').scrollTop=1e9;
+  if(text.startsWith('✋'))say(from+' raised a hand.');
+}
+document.querySelectorAll('.react').forEach(b=>b.onclick=()=>send(b.textContent));
+$('raise').onclick=()=>send('✋ I have a question');
+$('form').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){send(t);$('text').value=''}};
+
+/* ---------- Go live, watch, leave ---------- */
+const keepAwake=async()=>{try{wake=await navigator.wakeLock?.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(role&&document.visibilityState==='visible')keepAwake()});
+async function start(){
+  if(role||starting)return;starting=true;
+  try{
+    const want={video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}};
+    try{local=await navigator.mediaDevices.getUserMedia(want)}
+    catch(e){local=await navigator.mediaDevices.getUserMedia({video:want.video})}
+    mine=makeTile($('nick').value,true);mine.mirror=facing==='user';
+    mine.el.append(bar);touchDraw(mine.canvas);
+    mine.video.srcObject=local;await mine.video.play();
+    join('p');keepAwake();loadTracker();
+  }catch(e){leave();say('Could not start: '+e.message)}
+  starting=false;
+}
+function watch(){
+  if(role||starting)return;
+  join('w');keepAwake();say('Looking for the class…');
+}
+function leave(){
+  if(recorder)stopRecording();
+  const p=peer,d=dir;
+  outs.forEach(o=>{if(o.conn.open)o.conn.send('bye')});
+  role=peer=dir=link=null;delete document.body.dataset.role;
+  setTimeout(()=>{p?.destroy();d?.destroy()},300);
+  [...subs].forEach(([id,s])=>unsub(id,s));outs.clear();gone.clear();roster=[];
+  local?.getTracks().forEach(t=>t.stop());local=null;mine?.el.remove();mine=null;
+  past=[];future=[];current=grabbed=point=null;finger=false;sent=new Map();lastSig='';
+  wake?.release().catch(()=>{});$('live').hidden=$('hear').hidden=true;$('chat').textContent='';
+  $('mic').textContent='Mute mic';$('cam').textContent='Space mode';
+}
+$('end').onclick=()=>{leave();say('You left.')};
+addEventListener('pagehide',leave);
+
+/* ---------- Buttons ---------- */
+$('mic').onclick=()=>{const t=local?.getAudioTracks()[0];if(!t)return say('No microphone. Allow it in site settings.');t.enabled=!t.enabled;$('mic').textContent=t.enabled?'Mute mic':'Unmute mic'};
+$('cam').onclick=()=>{if(!mine)return;mine.cam=!mine.cam;local.getVideoTracks()[0].enabled=mine.cam;point=null;finish();$('cam').textContent=mine.cam?'Space mode':'Show camera'};
+$('flip').onclick=async()=>{
+  if(!local)return;
+  const old=local.getVideoTracks()[0],next=facing==='user'?'environment':'user';
+  try{
+    old.stop();
+    const fresh=(await navigator.mediaDevices.getUserMedia({video:{facingMode:next}})).getVideoTracks()[0];
+    fresh.enabled=mine.cam;local.removeTrack(old);local.addTrack(fresh);
+    facing=next;mine.mirror=next==='user';mine.video.srcObject=local;await mine.video.play();
+    outs.forEach(o=>o.call.peerConnection.getSenders().find(s=>s.track?.kind==='video')?.replaceTrack(fresh));
+  }catch(e){say('Could not switch camera. End and start again.')}
 };
+$('draws').onclick=()=>{showDraw=!showDraw;$('draws').textContent=showDraw?'Hide drawings':'Show drawings'};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+$('theme').onclick=()=>document.body.classList.toggle('light');
+
+/* ---------- Screenshot and recording ---------- */
+const film=document.createElement('canvas');film.width=1280;film.height=720;
+const m=film.getContext('2d');
+let recorder=null,audioCtx,mixer,recTimer;
+function compose(){
+  const list=tiles(),cols=list.length>1?2:1,rows=Math.ceil(list.length/cols)||1,cw=1280/cols,ch=720/rows;
+  m.fillStyle='#171033';m.fillRect(0,0,1280,720);
+  list.forEach((t,i)=>{
+    const x=(i%cols)*cw,y=Math.floor(i/cols)*ch,k=Math.min(cw/t.w,ch/t.h),w=t.w*k,h=t.h*k,l=x+(cw-w)/2,top=y+(ch-h)/2;
+    if(t.cam&&t.video.videoWidth){
+      m.save();
+      if(t.mirror){m.translate(l+w,top);m.scale(-1,1);m.drawImage(t.video,0,0,w,h)}else m.drawImage(t.video,l,top,w,h);
+      m.restore();
+    }
+    m.drawImage(t.canvas,l,top,w,h);
+    m.fillStyle='#fff';m.font='22px sans-serif';m.fillText(t.name,x+10,y+ch-12);
+  });
+}
+function download(href,name){const a=document.createElement('a');a.href=href;a.download=name;a.click()}
+$('shot').onclick=()=>{compose();download(film.toDataURL(),'class-'+Date.now()+'.png')};
+function mixIn(stream){if(recorder&&stream?.getAudioTracks().length)audioCtx.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(mixer)}
+function stopRecording(){
+  clearTimeout(recTimer);if(recorder?.state!=='inactive')recorder?.stop();
+  recorder=null;$('rec').hidden=true;$('record').textContent='Record';
+}
+$('record').onclick=()=>{
+  if(recorder)return stopRecording();
+  try{
+    audioCtx||=new AudioContext();audioCtx.resume();mixer=audioCtx.createMediaStreamDestination();
+    compose();
+    const out=new MediaStream([...film.captureStream(30).getVideoTracks(),...mixer.stream.getAudioTracks()]);
+    const rec=new MediaRecorder(out),parts=[],began=Date.now();
+    rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
+    rec.onstop=async()=>{
+      const blob=new Blob(parts,{type:rec.mimeType||parts[0]?.type||'video/webm'});if(!blob.size)return;
+      const item={id:crypto.randomUUID(),title:'Class '+new Date().toLocaleString(),created_at:new Date().toISOString(),duration:Math.round((Date.now()-began)/1000),file_size:blob.size,mime_type:blob.type,blob};
+      try{await db('put',item)}catch(e){memory.set(item.id,item)}
+      await upload(item);list();
+    };
+    rec.start(1000);recorder=rec;
+    tiles().forEach(t=>mixIn(t.video.srcObject));
+    $('rec').hidden=false;$('record').textContent='Stop recording';
+    recTimer=setTimeout(stopRecording,300000);
+  }catch(e){say('Recording is not supported here: '+e.message)}
+};
+
+/* ---------- My Recordings ---------- */
+const sb=CONFIG.SUPABASE_URL.startsWith('https')&&window.supabase?window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY):null;
+const memory=new Map();
+const idb=new Promise((ok,no)=>{const q=indexedDB.open('airclass',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+idb.catch(()=>{});
+async function db(op,arg){const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('r','readwrite'),q=t.objectStore('r')[op](arg);t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}
+async function user(){
+  let {data}=await sb.auth.getSession();
+  if(!data.session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;data=r.data}
+  $('uid').textContent='Your user ID: '+data.session.user.id;return data.session.user.id;
+}
+async function upload(item){
+  if(!sb)return;
+  try{
+    const id=await user(),{blob,...row}=item,path=id+'/'+item.id+(item.mime_type.includes('mp4')?'.mp4':'.webm');
+    let r=await sb.storage.from('touchless-recordings').upload(path,blob,{contentType:item.mime_type.split(';')[0],upsert:true});if(r.error)throw r.error;
+    r=await sb.from('recordings').upsert({...row,user_id:id,storage_path:path});if(r.error)throw r.error;
+    memory.delete(item.id);await db('delete',item.id);
+  }catch(e){say('Upload failed, kept on this device: '+e.message)}
+}
+function card(x){
+  const d=document.createElement('div');d.className='card';
+  d.textContent=`${x.title} · ${x.duration}s · ${(x.file_size/1048576).toFixed(1)} MB · ${x.blob?'On this device':'Uploaded'} `;
+  const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>f().catch(e=>say(e.message));d.append(b)};
+  let saved;
+  const url=async()=>{
+    if(x.blob)return saved||=URL.createObjectURL(x.blob);
+    const r=await sb.storage.from('touchless-recordings').createSignedUrl(x.storage_path,3600);if(r.error)throw r.error;return r.data.signedUrl;
+  };
+  btn('Play',async()=>{let v=d.querySelector('video');if(!v){v=document.createElement('video');v.controls=v.playsInline=true;d.append(v)}v.src=await url();await v.play()});
+  btn('Download',async()=>download(await url(),'class-'+x.id+(x.mime_type.includes('mp4')?'.mp4':'.webm')));
+  if(x.blob&&sb)btn('Retry upload',async()=>{await upload(x);await list()});
+  btn('Delete',async()=>{
+    if(!confirm('Delete this recording?'))return;
+    if(x.blob){memory.delete(x.id);await db('delete',x.id)}
+    else{let r=await sb.storage.from('touchless-recordings').remove([x.storage_path]);if(r.error)throw r.error;r=await sb.from('recordings').delete().eq('id',x.id);if(r.error)throw r.error}
+    await list();
+  });
+  return d;
+}
+async function list(){
+  const all=new Map((await db('getAll').catch(()=>[])).map(x=>[x.id,x]));memory.forEach((v,k)=>all.set(k,v));
+  if(sb)try{await user();const r=await sb.from('recordings').select('*');if(r.error)throw r.error;r.data.forEach(x=>all.has(x.id)||all.set(x.id,x))}catch(e){say('Cloud unavailable: '+e.message)}
+  $('list').replaceChildren(...(all.size?[...all.values()].map(card):['This is a cool Air-Draw project that lets you draw in the air.']));
+}
+
+/* ---------- Tap = draw live, hold 3 seconds = watch ---------- */
+let press,downAt=0,longPressed=false;
+const go=$('go'),cancel=()=>clearTimeout(press);
+go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;downAt=Date.now();say('Keep holding to watch…');press=setTimeout(()=>{longPressed=true;watch()},3000)};
+go.onpointerup=go.onpointerleave=go.onpointercancel=cancel;
+go.onclick=e=>{cancel();if(e.detail&&(longPressed||Date.now()-downAt>600)){longPressed=false;if(!role)say('Tap to go live, or hold 3 seconds to watch.');return}start()};
+go.oncontextmenu=e=>e.preventDefault();
+
+list();render();
 </script>
 </body>
 </html>
