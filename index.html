@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Air Draw</title>
+<title>Air Draw Live</title>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 :root{--a:#4de8ff;--b:#a579ff;--c:#ff3ea5;--line:#ffffff24}
@@ -16,16 +16,16 @@ button,select{font:inherit;color:#fff;background:#171a3a;border:1px solid var(--
 #go{display:block;width:230px;height:230px;margin:34px auto 22px;border:0;outline:0;border-radius:50%;font-size:38px;font-weight:900;letter-spacing:3px;background:linear-gradient(135deg,var(--a),var(--b) 45%,var(--c));box-shadow:0 0 50px #a579ffaa,inset 0 0 30px #fff6;text-shadow:0 2px 12px #0008;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 details{margin:10px auto;max-width:460px;text-align:left;background:#11142dcc;border:1px solid var(--line);border-radius:18px;padding:12px}
 label{display:flex;justify-content:space-between;align-items:center;margin:6px 0}
-body[data-view=home] #room,body:not([data-view=home]) #home,body:not([data-view=live]) .p,body:not([data-view=watch]) .w,body[data-view=live] .v{display:none!important}
+body[data-view=home] #room,body:not([data-view=home]) #home,body:not([data-view=watch]) .w,body[data-view=live] .v{display:none!important}
 #tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 body:not([data-view=lobby]) #tiles{display:block}
 .tile{--r:1.333;position:relative;aspect-ratio:var(--r);overflow:hidden;background:#000;border-radius:18px;border:2px solid var(--b);box-shadow:0 0 22px #a579ff66}
-body:not([data-view=lobby]) .tile{width:min(100%,calc(80vh * var(--r)));margin:auto}
+body:not([data-view=lobby]) .tile{width:min(100%,calc(82vh * var(--r)));margin:auto}
 body[data-view=watch] .tile:not(.sel){display:none}
 body[data-view=lobby] .tile{cursor:pointer}
 .tile video,.tile canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tile video{transform:scaleX(-1)}
 body[data-view=live] .tile canvas{touch-action:none}
-.tile.space{background:radial-gradient(#fff7 1px,transparent 1px) 0 0/32px 32px,radial-gradient(circle,#2b1566,#03040c)}.tile.space video{opacity:0}
 .name{position:absolute;left:8px;bottom:8px;z-index:2;background:#000b;border-radius:99px;padding:4px 12px;font-weight:700;pointer-events:none}
 #bar{position:absolute;top:5px;left:5px;right:5px;z-index:3;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 #bar button{min-width:30px;height:30px;padding:0 9px;font-size:11px;background:#10122bbb;border:2px solid #fff6}
@@ -36,9 +36,10 @@ body[data-view=live] .tile canvas{touch-action:none}
 <body data-view="home">
 <main>
 <section id="home">
-<h1>Air Draw</h1>
-<p>Draw in space. Have more fun.</p>
+<h1>Air Draw Live</h1>
+<p>Draw in space. Go live. Let them pick you.</p>
 <button id="go">START</button>
+<p><b>Tap</b> to go live. <b>Hold 3 seconds</b> to watch.</p>
 <details><summary>Gesture settings</summary><div id="gest"></div></details>
 </section>
 <p id="status" role="status"></p>
@@ -46,10 +47,7 @@ body[data-view=live] .tile canvas{touch-action:none}
 <h2 id="title"></h2>
 <div id="tiles"></div>
 <div id="controls">
-<button id="back" class="w"></button>
-<button id="mic" class="p"></button>
-<button id="cam" class="p"></button>
-<button id="flip" class="p">🔄 Flip</button>
+<button id="back" class="w">⬅ All lives</button>
 <button id="draws" class="w">Hide drawing</button>
 <button id="record" class="w">⏺ Record</button>
 <button id="shot" class="w">📸 Screenshot</button>
@@ -63,14 +61,14 @@ body[data-view=live] .tile canvas{touch-action:none}
 <script type="module">
 /* Host on any HTTPS site and share that one address. Change CHANNEL to your own unique text.
 ICE_SERVERS: optional TURN server for networks that block direct video. */
-const CONFIG={CHANNEL:'airlive-k7q2m9x4-v2',ICE_SERVERS:[]};
+const CONFIG={CHANNEL:'airlive-k7q2m9x4-v3',ICE_SERVERS:[]};
 const VISION='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
 const opts=()=>CONFIG.ICE_SERVERS.length?{config:{iceServers:CONFIG.ICE_SERVERS}}:{};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const view=v=>document.body.dataset.view=v;
 
-let role=null,starting=false,peer,dir,link,roster=[],mine=null,local=null,facing='user',sel=null,showDraw=true,wake,myNum=0;
+let role=null,starting=false,peer,dir,link,roster=[],mine=null,local=null,sel=null,showDraw=true,wake,myNum=0;
 const subs=new Map(); /* watcher: the people who are live */
 const outs=new Map(); /* performer: the people watching me */
 const gone=new Set();
@@ -82,7 +80,7 @@ function makeTile(labelled){
   el.append(video,canvas);
   if(labelled){label.className='name';el.append(label)}
   $('tiles').append(el);
-  return{el,video,canvas,label,strokes:[],map:new Map(),w:640,h:480,mirror:true,cam:true};
+  return{el,video,canvas,label,strokes:[],map:new Map(),w:640,h:480};
 }
 const tiles=()=>mine?[mine]:[...subs.values()].map(s=>s.tile);
 const active=()=>subs.get(sel)?.tile;
@@ -132,7 +130,7 @@ function serve(d){ /* also hands out ID 1, 2, 3... */
 function register(){
   if(link||!peer?.open)return;
   const c=link=peer.connect(CONFIG.CHANNEL,{reliable:true});
-  c.on('open',()=>{c.send({role,id:peer.id,num:myNum});say('')});
+  c.on('open',()=>c.send({role,id:peer.id,num:myNum}));
   c.on('data',m=>{
     roster=m.list;
     const me=roster.find(x=>x.id===peer?.id);if(me)myNum=me.num;
@@ -211,16 +209,16 @@ const broadcast=msg=>outs.forEach(o=>o.conn.open&&o.conn.send(msg));
 
 /* ---------- Drawing sync ---------- */
 let version=0,sent=new Map(),lastSig='';
-function snapshot(upd){return{t:'d',w:mine.w,h:mine.h,mirror:mine.mirror,cam:mine.cam,ids:mine.strokes.map(s=>s.id),upd}}
+function snapshot(upd){return{t:'d',w:mine.w,h:mine.h,ids:mine.strokes.map(s=>s.id),upd}}
 function apply(t,m){
-  Object.assign(t,{w:m.w,h:m.h,mirror:m.mirror,cam:m.cam});
+  t.w=m.w;t.h=m.h;
   m.upd.forEach(s=>t.map.set(s.id,s));
   t.strokes=m.ids.map(id=>t.map.get(id)).filter(Boolean);
   t.map=new Map(t.strokes.map(s=>[s.id,s]));
 }
 setInterval(()=>{
   if(!mine)return;
-  const sig=[mine.w,mine.h,mine.mirror,mine.cam,...mine.strokes.map(s=>s.id+':'+s.v)].join();
+  const sig=[mine.w,mine.h,...mine.strokes.map(s=>s.id+':'+s.v)].join();
   if(sig===lastSig)return;lastSig=sig;
   const msg=snapshot(mine.strokes.filter(s=>sent.get(s.id)!==s.v));
   sent=new Map(mine.strokes.map(s=>[s.id,s.v]));broadcast(msg);
@@ -346,7 +344,7 @@ function hover(at){
 function track(hand){
   if(!hand){if(++misses>4){finish();hover(null);point=null;mode=candidate='rest'}return}
   misses=0;
-  const h=hand.map(l=>({x:(mine.mirror?1-l.x:l.x)*mine.w,y:l.y*mine.h}));
+  const h=hand.map(l=>({x:(1-l.x)*mine.w,y:l.y*mine.h}));
   const seen=$('g-'+read(h)).value;
   count=seen===candidate?count+1:1;candidate=seen;
   if(count>=3&&seen!==mode){finish();mode=seen;point=null}
@@ -369,7 +367,7 @@ function track(hand){
 function render(){
   if(mine?.video.videoWidth){
     mine.w=mine.video.videoWidth;mine.h=mine.video.videoHeight;
-    if(tracker&&!finger&&mine.cam&&mine.video.currentTime!==lastTime){
+    if(tracker&&!finger&&mine.video.currentTime!==lastTime){
       lastTime=mine.video.currentTime;
       try{track(tracker.detectForVideo(mine.video,performance.now()).landmarks[0])}catch(e){}
     }
@@ -377,8 +375,6 @@ function render(){
   tiles().forEach(t=>{
     const c=t.canvas,x=c.getContext('2d');
     if(c.width!==t.w||c.height!==t.h){c.width=t.w;c.height=t.h;t.el.style.setProperty('--r',t.w/t.h)}
-    t.video.style.transform=t.mirror?'scaleX(-1)':'none';
-    t.el.classList.toggle('space',!t.cam);
     x.clearRect(0,0,t.w,t.h);
     if(mine||showDraw)t.strokes.forEach(s=>paint(x,s,t.w,t.h));
     if(t===mine&&point){x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(point.x,point.y,mode==='erase'?40*unit():10,0,7);x.stroke()}
@@ -393,12 +389,14 @@ document.addEventListener('visibilitychange',()=>{if(role&&document.visibilitySt
 async function start(){
   if(role||starting)return;starting=true;say('');
   try{
-    const want={video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}};
-    try{local=await navigator.mediaDevices.getUserMedia(want)}
-    catch(e){local=await navigator.mediaDevices.getUserMedia({video:want.video})}
+    const video={facingMode:'user',width:{ideal:640},height:{ideal:480}};
+    try{local=await navigator.mediaDevices.getUserMedia({video,audio:{echoCancellation:true,noiseSuppression:true}})}
+    catch(e){
+      local=await navigator.mediaDevices.getUserMedia({video});
+      say('Your mic is off. Allow it in site settings, then start again.');
+    }
     view('live');$('title').textContent='';
-    $('mic').textContent=local.getAudioTracks().length?'🎙 Mute':'🚫 No mic';
-    mine=makeTile(false);mine.mirror=facing==='user';
+    mine=makeTile(false);
     mine.el.append(bar);touchDraw(mine.canvas);
     mine.video.srcObject=local;await mine.video.play();
     join('p');keepAwake();loadTracker();
@@ -418,24 +416,10 @@ function leave(){
   [...subs].forEach(([id,s])=>unsub(id,s));outs.clear();gone.clear();roster=[];sel=null;
   local?.getTracks().forEach(t=>t.stop());local=null;mine?.el.remove();mine=null;
   past=[];future=[];current=grabbed=point=null;finger=false;sent=new Map();lastSig='';
-  wake?.release().catch(()=>{});$('hear').hidden=true;say('');
-  $('cam').textContent='🌌 Space mode';view('home');
+  wake?.release().catch(()=>{});$('hear').hidden=true;say('');view('home');
 }
 $('end').onclick=leave;
 addEventListener('pagehide',leave);
-$('mic').onclick=()=>{const t=local?.getAudioTracks()[0];if(!t)return;t.enabled=!t.enabled;$('mic').textContent=t.enabled?'🎙 Mute':'🔇 Unmute'};
-$('cam').onclick=()=>{if(!mine)return;mine.cam=!mine.cam;local.getVideoTracks()[0].enabled=mine.cam;point=null;finish();$('cam').textContent=mine.cam?'🌌 Space mode':'📷 Show camera'};
-$('flip').onclick=async()=>{
-  if(!local)return;
-  const old=local.getVideoTracks()[0],next=facing==='user'?'environment':'user';
-  try{
-    old.stop();
-    const fresh=(await navigator.mediaDevices.getUserMedia({video:{facingMode:next}})).getVideoTracks()[0];
-    fresh.enabled=mine.cam;local.removeTrack(old);local.addTrack(fresh);
-    facing=next;mine.mirror=next==='user';mine.video.srcObject=local;await mine.video.play();
-    outs.forEach(o=>o.video?.replaceTrack(fresh));
-  }catch(e){say('Could not switch camera. Leave and start again.')}
-};
 $('draws').onclick=()=>{showDraw=!showDraw;$('draws').textContent=showDraw?'Hide drawing':'Show drawing'};
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 
@@ -445,10 +429,8 @@ let recorder=null,recorded=null,recTimer;
 function compose(t){
   const w=film.width,h=film.height,k=Math.min(w/t.w,h/t.h),dw=t.w*k,dh=t.h*k,x=(w-dw)/2,y=(h-dh)/2;
   m.fillStyle='#171033';m.fillRect(0,0,w,h);
-  if(t.cam&&t.video.videoWidth){
-    m.save();
-    if(t.mirror){m.translate(x+dw,y);m.scale(-1,1);m.drawImage(t.video,0,0,dw,dh)}else m.drawImage(t.video,x,y,dw,dh);
-    m.restore();
+  if(t.video.videoWidth){
+    m.save();m.translate(x+dw,y);m.scale(-1,1);m.drawImage(t.video,0,0,dw,dh);m.restore();
   }
   m.drawImage(t.canvas,x,y,dw,dh);
 }
@@ -475,7 +457,7 @@ $('record').onclick=()=>{
   }catch(e){say('Recording is not supported here.')}
 };
 
-/* ---------- Tap = go live, hold 3 seconds = watch (no visual effect) ---------- */
+/* ---------- Tap = go live, hold 3 seconds = watch ---------- */
 let press,downAt=0,longPressed=false;
 const go=$('go'),cancel=()=>clearTimeout(press);
 go.onpointerdown=e=>{if(e.button)return;cancel();longPressed=false;downAt=Date.now();press=setTimeout(()=>{longPressed=true;watch()},3000)};
