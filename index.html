@@ -397,8 +397,7 @@ async function start(){
     try{local=await navigator.mediaDevices.getUserMedia(want)}
     catch(e){local=await navigator.mediaDevices.getUserMedia({video:want.video})}
     view('live');$('title').textContent='';
-    $('mic').textContent=local.getAudioTracks().length?'':'
-      ';
+    $('mic').textContent=local.getAudioTracks().length?'🎙 Mute':'🚫 No mic';
     mine=makeTile(false);mine.mirror=facing==='user';
     mine.el.append(bar);touchDraw(mine.canvas);
     mine.video.srcObject=local;await mine.video.play();
@@ -420,7 +419,7 @@ function leave(){
   local?.getTracks().forEach(t=>t.stop());local=null;mine?.el.remove();mine=null;
   past=[];future=[];current=grabbed=point=null;finger=false;sent=new Map();lastSig='';
   wake?.release().catch(()=>{});$('hear').hidden=true;say('');
-  $('cam').textContent='';view('home');
+  $('cam').textContent='🌌 Space mode';view('home');
 }
 $('end').onclick=leave;
 addEventListener('pagehide',leave);
@@ -457,7 +456,7 @@ function download(href,name){const a=document.createElement('a');a.href=href;a.d
 $('shot').onclick=()=>{const t=active();if(!t)return;if(!recorder){film.width=t.w;film.height=t.h}compose(t);download(film.toDataURL(),'live-'+Date.now()+'.png')};
 function stopRecording(){
   clearTimeout(recTimer);if(recorder&&recorder.state!=='inactive')recorder.stop();
-  recorder=recorded=null;$('record').textContent='';
+  recorder=recorded=null;$('record').textContent='⏺ Record';
 }
 $('record').onclick=()=>{
   if(recorder)return stopRecording();
@@ -471,7 +470,7 @@ $('record').onclick=()=>{
       const type=rec.mimeType||parts[0]?.type||'video/webm';
       if(parts.length)download(URL.createObjectURL(new Blob(parts,{type})),'live-'+Date.now()+(type.includes('mp4')?'.mp4':'.webm'));
     };
-    rec.start(1000);recorder=rec;recorded=t;$('record').textContent='';
+    rec.start(1000);recorder=rec;recorded=t;$('record').textContent='⏹ Stop recording';
     recTimer=setTimeout(stopRecording,300000);
   }catch(e){say('Recording is not supported here.')}
 };
